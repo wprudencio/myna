@@ -92,6 +92,23 @@ test("state helpers and process liveness", async () => {
   }
 });
 
+test("parallel atomic writes never collide on a temp file", async () => {
+  const root = await fs.mkdtemp(join(tmpdir(), "myna-atomic-"));
+  const path = join(root, "state.json");
+  try {
+    await Promise.all(
+      Array.from({ length: 40 }, (_, index) => writeJsonAtomic(path, { index, padding: "x".repeat(2048) }))
+    );
+    const parsed = JSON.parse(await fs.readFile(path, "utf8"));
+    assert.ok(Number.isInteger(parsed.index));
+    assert.equal(parsed.padding.length, 2048);
+    const leftovers = (await fs.readdir(root)).filter((name) => name.endsWith(".tmp"));
+    assert.deepEqual(leftovers, []);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
 test("corrupt config is an error, missing config is not", async () => {
   const root = await fs.mkdtemp(join(tmpdir(), "myna-config-"));
   const paths = { root };

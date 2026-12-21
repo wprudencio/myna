@@ -27,6 +27,25 @@ test("history round-trips newest first and caps at the limit", async () => {
   }
 });
 
+test("parallel history saves leave a valid file and no temp files", async () => {
+  const dir = await fs.mkdtemp(join(tmpdir(), "myna-history-"));
+  const path = join(dir, "history.json");
+  try {
+    await Promise.all(
+      Array.from({ length: 24 }, (_, index) =>
+        saveHistory(path, [{ text: `entry ${index}`, at: index, audioSec: 1, ms: 10 }])
+      )
+    );
+    const loaded = await loadHistory(path);
+    assert.equal(loaded.length, 1);
+    assert.match(loaded[0].text, /^entry \d+$/);
+    const leftovers = (await fs.readdir(dir)).filter((name) => name.endsWith(".tmp"));
+    assert.deepEqual(leftovers, []);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("a missing or broken history file is empty, not an error", async () => {
   const dir = await fs.mkdtemp(join(tmpdir(), "myna-history-"));
   const path = join(dir, "history.json");

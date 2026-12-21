@@ -25,12 +25,19 @@ export async function loadHistory(path) {
   }
 }
 
+let saveCounter = 0;
+
 export async function saveHistory(path, entries) {
   const body = JSON.stringify({ version: 1, entries: entries.slice(0, LIMIT) }, null, 2);
-  const temp = `${path}.${process.pid}.tmp`;
+  const temp = `${path}.${process.pid}.${++saveCounter}.tmp`;
   await fs.mkdir(dirname(path), { recursive: true });
-  await fs.writeFile(temp, body);
-  await fs.rename(temp, path);
+  try {
+    await fs.writeFile(temp, body);
+    await fs.rename(temp, path);
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 export function addHistory(entries, entry, limit = LIMIT) {

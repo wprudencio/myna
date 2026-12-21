@@ -97,11 +97,20 @@ export function isProcessAlive(pid) {
   }
 }
 
+let atomicCounter = 0;
+
 export async function writeJsonAtomic(path, value) {
-  const temp = `${path}.${process.pid}.tmp`;
+  /* A unique temp name keeps overlapping writers from renaming or deleting
+   * each other's half-written file. */
+  const temp = `${path}.${process.pid}.${++atomicCounter}.tmp`;
   await fs.mkdir(dirname(path), { recursive: true });
-  await fs.writeFile(temp, `${JSON.stringify(value, null, 2)}\n`);
-  await fs.rename(temp, path);
+  try {
+    await fs.writeFile(temp, `${JSON.stringify(value, null, 2)}\n`);
+    await fs.rename(temp, path);
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => {});
+    throw error;
+  }
 }
 
 export async function waitForState(paths, predicate, timeoutMs = 15_000) {
