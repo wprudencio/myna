@@ -150,14 +150,17 @@ async function stageApp(target, nodeBinary) {
 
   const ort = join(app, "app", "node_modules", "onnxruntime-node");
   const common = join(app, "app", "node_modules", "onnxruntime-common");
-  await fs.mkdir(join(ort, "bin", "napi-v6", "linux", target.name), { recursive: true });
+  const linuxNative = join(ort, "bin", "napi-v6", "linux", target.name);
+  await fs.mkdir(linuxNative, { recursive: true });
   await fs.copyFile(join(ROOT, "node_modules/onnxruntime-node/package.json"), join(ort, "package.json"));
   await fs.cp(join(ROOT, "node_modules/onnxruntime-node/dist"), join(ort, "dist"), { recursive: true });
-  await fs.cp(
-    join(ROOT, `node_modules/onnxruntime-node/bin/napi-v6/linux/${target.name}`),
-    join(ort, "bin", "napi-v6", "linux", target.name),
-    { recursive: true }
-  );
+  /* Copy only the CPU runtime. On Linux x64, npm's postinstall also downloads
+   * CUDA/TensorRT providers into this folder; Myna does not use them and they
+   * would add roughly 200 MB to the bundle. */
+  const nativeSource = join(ROOT, "node_modules/onnxruntime-node/bin/napi-v6/linux", target.name);
+  for (const file of ["libonnxruntime.so.1", "onnxruntime_binding.node"]) {
+    await fs.copyFile(join(nativeSource, file), join(linuxNative, file));
+  }
   await fs.mkdir(common, { recursive: true });
   await fs.copyFile(join(ROOT, "node_modules/onnxruntime-common/package.json"), join(common, "package.json"));
   await fs.cp(join(ROOT, "node_modules/onnxruntime-common/dist"), join(common, "dist"), {
