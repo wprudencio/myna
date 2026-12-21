@@ -53,7 +53,7 @@ export async function writeConfig(paths, config) {
   return normalized;
 }
 
-export async function writeMenubarConfig(paths, { node, daemon, home, hotkey, sounds }) {
+export async function writeMenubarConfig(paths, { node, daemon, home, hotkey, sounds, output = "clipboard" }) {
   const parsed = parseHotkey(hotkey);
   const body = {
     node,
@@ -64,6 +64,7 @@ export async function writeMenubarConfig(paths, { node, daemon, home, hotkey, so
     hotkey: parsed.normalized,
     hotkeyLabel: parsed.label,
     sounds: Boolean(sounds),
+    output: output === "type" ? "type" : "clipboard",
   };
   await writeJsonAtomic(daemonPaths(paths).menubar, body);
   return body;

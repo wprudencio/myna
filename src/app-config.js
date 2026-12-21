@@ -34,6 +34,7 @@ const menubar = {
   hotkey: hotkey.normalized,
   hotkeyLabel: hotkey.label,
   sounds: config.sounds,
+  output: config.output,
 };
 
 await writeJsonAtomic(daemonPaths(paths).menubar, menubar);

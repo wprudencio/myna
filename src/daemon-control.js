@@ -219,6 +219,7 @@ async function startMenubar(paths, config, parsed, files) {
     home: paths.root,
     hotkey: config.hotkey,
     sounds: config.sounds,
+    output: config.output,
   });
 
   await fs.mkdir(paths.root, { recursive: true });

@@ -67,6 +67,17 @@ test("config and menubar files round-trip", async () => {
     assert.equal(menubar.modifiers, 6144);
     assert.equal(menubar.hotkeyLabel, "⌃⌥Space");
     assert.equal(menubar.node, "/usr/local/bin/node");
+    assert.equal(menubar.output, "clipboard");
+
+    await writeMenubarConfig(paths, {
+      node: "/usr/local/bin/node",
+      daemon: "/tmp/daemon.js",
+      home: root,
+      hotkey: "ctrl+alt+space",
+      sounds: true,
+      output: "type",
+    });
+    assert.equal((await readMenubarConfig(paths)).output, "type");
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
