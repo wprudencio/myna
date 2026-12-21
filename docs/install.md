@@ -16,8 +16,8 @@ There are two downloads. Pick the one for your Mac:
 
 | Mac | File |
 | --- | --- |
-| Apple Silicon (M1–M4) | `Myna-1.3.0-arm64.dmg` |
-| Intel | `Myna-1.3.0-x64.dmg` |
+| Apple Silicon (M1–M4) | `Myna-1.4.0-arm64.dmg` |
+| Intel | `Myna-1.4.0-x64.dmg` |
 
 Not sure? Open **Apple menu → About This Mac**. **Chip** means Apple Silicon;
 **Processor** means Intel.
