@@ -74,28 +74,26 @@ const KEYCODES = {
 };
 
 const MODIFIERS = {
-  ctrl: 4096,
-  control: 4096,
-  alt: 2048,
-  option: 2048,
-  opt: 2048,
-  shift: 512,
-  cmd: 256,
-  command: 256,
-  super: 256,
+  ctrl: { bit: 4096, symbol: "⌃" },
+  alt: { bit: 2048, symbol: "⌥" },
+  shift: { bit: 512, symbol: "⇧" },
+  cmd: { bit: 256, symbol: "⌘" },
 };
 
-const SYMBOLS = {
-  ctrl: "⌃",
-  control: "⌃",
-  alt: "⌥",
-  option: "⌥",
-  opt: "⌥",
-  shift: "⇧",
-  cmd: "⌘",
-  command: "⌘",
-  super: "⌘",
+const MODIFIER_ALIASES = {
+  ctrl: "ctrl",
+  control: "ctrl",
+  alt: "alt",
+  option: "alt",
+  opt: "alt",
+  shift: "shift",
+  cmd: "cmd",
+  command: "cmd",
+  super: "cmd",
 };
+
+/* Canonical order shared with the Swift shortcut picker. */
+const MODIFIER_ORDER = ["ctrl", "alt", "shift", "cmd"];
 
 function keyLabel(key) {
   if (key === "space") return "Space";
@@ -127,19 +125,19 @@ export function parseHotkey(value) {
   let modifiers = 0;
   const names = [];
   for (const part of parts) {
-    if (!(part in MODIFIERS)) throw new Error(`unknown modifier “${part}”`);
-    modifiers |= MODIFIERS[part];
-    if (!names.includes(part)) names.push(part);
+    const name = MODIFIER_ALIASES[part];
+    if (!name) throw new Error(`unknown modifier “${part}”`);
+    if (names.includes(name)) continue;
+    names.push(name);
+    modifiers |= MODIFIERS[name].bit;
   }
-  if (!(modifiers & (MODIFIERS.ctrl | MODIFIERS.alt | MODIFIERS.cmd))) {
+  if (!(modifiers & (MODIFIERS.ctrl.bit | MODIFIERS.alt.bit | MODIFIERS.cmd.bit))) {
     throw new Error("shortcut needs Ctrl, Option or Command (Shift alone is unsafe)");
   }
 
-  const ordered = ["ctrl", "control", "alt", "option", "opt", "shift", "cmd", "command", "super"]
-    .filter((name) => names.includes(name))
-    .filter((name, index, list) => list.indexOf(name) === index);
-  const label = ordered.map((name) => SYMBOLS[name] ?? "").join("") + keyLabel(key);
-  const normalized = [...new Set(parts)].join("+") + `+${key}`;
+  const ordered = MODIFIER_ORDER.filter((name) => names.includes(name));
+  const label = ordered.map((name) => MODIFIERS[name].symbol).join("") + keyLabel(key);
+  const normalized = [...ordered, key].join("+");
 
   return {
     keyCode: KEYCODES[key],

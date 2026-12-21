@@ -24,6 +24,22 @@ test("modifiers and keys are formatted for the menu", () => {
   assert.equal(enter.label, "⌃⌥Return");
 });
 
+test("modifier aliases are canonicalized without duplicates", () => {
+  const combined = parseHotkey("option+alt+control+space");
+  assert.equal(combined.normalized, "ctrl+alt+space");
+  assert.equal(combined.label, "⌃⌥Space");
+  assert.equal(combined.modifiers, 4096 | 2048);
+
+  const reordered = parseHotkey("cmd+shift+alt+d");
+  assert.equal(reordered.normalized, "alt+shift+cmd+d");
+  assert.equal(reordered.label, "⌥⇧⌘D");
+  assert.equal(reordered.keyCode, 2);
+
+  const superKey = parseHotkey("super+space");
+  assert.equal(superKey.normalized, "cmd+space");
+  assert.equal(superKey.label, "⌘Space");
+});
+
 test("unsafe or unknown shortcuts are rejected", () => {
   assert.throws(() => parseHotkey("space"), /modifiers/);
   assert.throws(() => parseHotkey("shift+space"), /Shift alone|unsafe/);

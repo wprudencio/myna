@@ -28,7 +28,7 @@ test("config defaults and normalization", () => {
     warmSeconds: -1,
     recorder: "cat mic.raw",
   });
-  assert.equal(config.hotkey, "cmd+shift+space");
+  assert.equal(config.hotkey, "shift+cmd+space");
   assert.equal(config.sounds, false);
   assert.equal(config.warmSeconds, -1);
   assert.equal(config.recorder, "cat mic.raw");
