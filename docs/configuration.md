@@ -8,12 +8,14 @@ defaults below when it is missing.
   "hotkey": "ctrl+alt+space",
   "sounds": true,
   "warmSeconds": 120,
+  "output": "clipboard",
   "recorder": null
 }
 ```
 
-Most settings are changed in the Myna menu. `config.json` is the advanced file
-behind them. Quit and reopen Myna after editing it by hand.
+Most settings are changed in the Myna menu. `config.json` is the source of truth
+for the shortcut and output mode; the menu updates those fields for you. Quit
+and reopen Myna after editing other fields by hand.
 
 ## Shortcut
 
@@ -61,12 +63,18 @@ remembered by macOS.
 
 ## Output mode
 
-The **After dictation** menu chooses between **Copy to clipboard** and **Type at
-cursor**. That choice is stored in macOS `UserDefaults` for
-`com.wprudencio.myna`, not in `config.json`, and is remembered across launches.
+```json
+{ "output": "type" }
+```
 
-**Type at cursor** needs Accessibility permission. See
-[Using Myna](usage.md#choose-where-the-text-goes).
+- `clipboard` — copy the transcript; paste it yourself (default)
+- `type` — type the transcript at the cursor without touching the clipboard
+
+Change it in the menu under **After dictation**, or with
+`myna daemon start --output type`. Both write this field and apply on the next
+dictation. On macOS, **Type at cursor** needs Accessibility permission and Myna
+keeps the transcript in its menu if permission is missing; on Linux it uses
+`wtype`/`xdotool`/`ydotool` and falls back to the clipboard if none works.
 
 ## Custom recorder (advanced)
 
@@ -93,8 +101,9 @@ field as `null` to use the built-in helper.
 | `models/` | Parakeet Redux files |
 | `bin/` | Only used by development builds; the packaged app uses its bundled helper |
 
-If `config.json` is not valid JSON, Myna falls back to the defaults and logs the
-problem. Delete the file to start over.
+If `config.json` is not valid JSON, `myna daemon start` reports the parse error
+so the file can be fixed. A directly launched daemon logs the problem and keeps
+the default settings. Delete the file to start over.
 
 ## Reset
 

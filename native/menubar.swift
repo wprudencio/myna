@@ -949,8 +949,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     // MARK: - output mode
 
     private func loadOutputMode() {
-        if let saved = UserDefaults.standard.string(forKey: "outputMode"),
-           saved == "clipboard" || saved == "type" {
+        /* config.json is the source of truth: `myna daemon start --output type`
+         * and the menu both write it. Fall back to UserDefaults for bundles
+         * whose menubar.json predates the output field. */
+        if let configured = config["output"] as? String,
+           configured == "clipboard" || configured == "type" {
+            outputMode = configured
+        } else if let saved = UserDefaults.standard.string(forKey: "outputMode"),
+                  saved == "clipboard" || saved == "type" {
             outputMode = saved
         }
         didExplainAccessibility = UserDefaults.standard.bool(forKey: "didExplainAccessibility")
@@ -1170,18 +1176,21 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         }
     }
 
-    @objc private func useClipboardMode() {
-        outputMode = "clipboard"
-        UserDefaults.standard.set(outputMode, forKey: "outputMode")
+    private func setOutputMode(_ mode: String) {
+        outputMode = mode
+        config["output"] = mode
+        UserDefaults.standard.set(mode, forKey: "outputMode")
+        saveOutputMode()
         sendOutputMode()
         rebuildMenu()
     }
 
+    @objc private func useClipboardMode() {
+        setOutputMode("clipboard")
+    }
+
     @objc private func useTypeMode() {
-        outputMode = "type"
-        UserDefaults.standard.set(outputMode, forKey: "outputMode")
-        sendOutputMode()
-        rebuildMenu()
+        setOutputMode("type")
 
         if !AXIsProcessTrusted() {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
@@ -1348,6 +1357,24 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             try data.write(to: url, options: .atomic)
         } catch {
             alert("Could not save the shortcut", error.localizedDescription)
+        }
+    }
+
+    private func saveOutputMode() {
+        guard let homeURL = homeURL else { return }
+        let url = homeURL.appendingPathComponent("config.json")
+        var body: [String: Any] = [:]
+        if let data = try? Data(contentsOf: url),
+           let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            body = parsed
+        }
+        body["output"] = outputMode
+        do {
+            let data = try JSONSerialization.data(withJSONObject: body, options: [.prettyPrinted, .sortedKeys])
+            try data.write(to: url, options: .atomic)
+        } catch {
+            /* The active session already uses the mode; UserDefaults keeps it
+             * for the next launch if config.json cannot be written. */
         }
     }
 

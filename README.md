@@ -19,18 +19,18 @@
   <img alt="100% local, offline" src="https://img.shields.io/badge/100%25%20local%20%C2%B7%20offline-3fa66a">
   <img alt="25 languages" src="https://img.shields.io/badge/25-languages-8b5cf6">
   <img alt="Parakeet Redux" src="https://img.shields.io/badge/ASR-Parakeet%20Redux-14b8a6">
-  <img alt="version" src="https://img.shields.io/badge/version-1.3.0-ff8a00">
+  <img alt="version" src="https://img.shields.io/badge/version-1.4.0-ff8a00">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3fa66a">
 </p>
 
 <p align="center">
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.3.0-arm64.dmg"><b>⬇ macOS · Apple Silicon</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.4.0-arm64.dmg"><b>⬇ macOS · Apple Silicon</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.3.0-x64.dmg"><b>Intel</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.4.0-x64.dmg"><b>Intel</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.3.0-linux-x64.tar.gz"><b>Linux · x64</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.4.0-linux-x64.tar.gz"><b>Linux · x64</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.3.0-linux-arm64.tar.gz"><b>arm64</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.4.0-linux-arm64.tar.gz"><b>arm64</b></a>
   <br>
   <sub>Linux also ships as an AppImage in the same release · Not sure which Mac? <b>Apple menu → About This Mac</b> shows Chip or Processor.</sub>
 </p>

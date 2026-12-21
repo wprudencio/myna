@@ -28,7 +28,7 @@ test("config defaults and normalization", () => {
     warmSeconds: -1,
     recorder: "cat mic.raw",
   });
-  assert.equal(config.hotkey, "cmd+shift+space");
+  assert.equal(config.hotkey, "shift+cmd+space");
   assert.equal(config.sounds, false);
   assert.equal(config.warmSeconds, -1);
   assert.equal(config.recorder, "cat mic.raw");
@@ -67,6 +67,17 @@ test("config and menubar files round-trip", async () => {
     assert.equal(menubar.modifiers, 6144);
     assert.equal(menubar.hotkeyLabel, "⌃⌥Space");
     assert.equal(menubar.node, "/usr/local/bin/node");
+    assert.equal(menubar.output, "clipboard");
+
+    await writeMenubarConfig(paths, {
+      node: "/usr/local/bin/node",
+      daemon: "/tmp/daemon.js",
+      home: root,
+      hotkey: "ctrl+alt+space",
+      sounds: true,
+      output: "type",
+    });
+    assert.equal((await readMenubarConfig(paths)).output, "type");
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -87,6 +98,23 @@ test("state helpers and process liveness", async () => {
     assert.equal(isProcessAlive(99999999), false);
     await removeState(paths);
     assert.equal(await readState(paths), null);
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test("parallel atomic writes never collide on a temp file", async () => {
+  const root = await fs.mkdtemp(join(tmpdir(), "myna-atomic-"));
+  const path = join(root, "state.json");
+  try {
+    await Promise.all(
+      Array.from({ length: 40 }, (_, index) => writeJsonAtomic(path, { index, padding: "x".repeat(2048) }))
+    );
+    const parsed = JSON.parse(await fs.readFile(path, "utf8"));
+    assert.ok(Number.isInteger(parsed.index));
+    assert.equal(parsed.padding.length, 2048);
+    const leftovers = (await fs.readdir(root)).filter((name) => name.endsWith(".tmp"));
+    assert.deepEqual(leftovers, []);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }

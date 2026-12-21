@@ -223,10 +223,18 @@ async function downloadFile(file, { dir, signal, onBytes, onStatus }) {
           attempt = 0;
           break;
         } catch (error) {
-          if (error instanceof RangeUnsupported) throw error;
+          if (error instanceof RangeUnsupported) {
+            state.failure = error;
+            throw error;
+          }
           if (signal.aborted) throw error;
           attempt++;
-          if (attempt >= 4) throw new Error(`${file.name}: ${error.message}`);
+          if (attempt >= 4) {
+            /* Stop the other workers instead of downloading chunks that
+             * will be discarded when this range failure is reported. */
+            state.failure = error;
+            throw new Error(`${file.name}: ${error.message}`);
+          }
           await sleep(400 * attempt, signal).catch(() => {});
         }
       }

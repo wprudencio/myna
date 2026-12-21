@@ -32,17 +32,18 @@ export function formatBytes(bytes) {
 }
 
 export function formatClock(ms) {
-  const total = Math.max(0, ms) / 1000;
-  const minutes = Math.floor(total / 60);
-  const seconds = total - minutes * 60;
+  const tenths = Math.floor(Math.max(0, ms) / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = (tenths % 600) / 10;
   return `${minutes}:${seconds.toFixed(1).padStart(4, "0")}`;
 }
 
 export function formatDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0s";
-  if (seconds < 60) return `${seconds.toFixed(1)}s`;
-  const minutes = Math.floor(seconds / 60);
-  const rest = Math.round(seconds - minutes * 60);
+  if (seconds < 59.95) return `${seconds.toFixed(1)}s`;
+  const total = Math.round(seconds);
+  const minutes = Math.floor(total / 60);
+  const rest = total % 60;
   return `${minutes}m ${rest}s`;
 }
 

@@ -96,6 +96,7 @@ function writeDaemonState(state, extra = {}) {
   const body = {
     appPid: process.pid,
     daemonPid: process.pid,
+    headless: true,
     status: state,
     mic,
     hotkey: parseHotkey(config.hotkey).label,
@@ -122,16 +123,18 @@ function safe(value) {
 async function init() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    sendStatus("loading", { detail: "opening the recognizer…" });
-    modelAbort = new AbortController();
+    sendStatus("loading", { detail: recognizer ? "opening the microphone…" : "opening the recognizer…" });
+    if (!recognizer) modelAbort = new AbortController();
 
-    const modelTask = initModel();
-    const recorderTask = initRecorder();
+    /* A retry only reloads whichever side failed. */
+    const modelTask = recognizer ? Promise.resolve() : initModel();
+    const recorderTask = recorder?.mode ? Promise.resolve() : initRecorder();
     const [modelResult, recorderResult] = await Promise.allSettled([modelTask, recorderTask]);
     if (shuttingDown) return;
 
     if (modelResult.status === "rejected") {
       log("model failed", modelResult.reason);
+      pendingStart = false;
       sendStatus("error", {
         code: "MODEL",
         message: modelResult.reason?.message ?? String(modelResult.reason),
@@ -141,6 +144,7 @@ async function init() {
     }
     if (recorderResult.status === "rejected") {
       log("recorder failed", recorderResult.reason);
+      pendingStart = false;
       sendStatus("error", {
         code: "RECORDER",
         message: recorderResult.reason?.message ?? String(recorderResult.reason),
@@ -359,7 +363,7 @@ async function beginRecording() {
     sendStatus("error", { code: "NOT_READY", message: "the recognizer is not ready", mic });
     return;
   }
-  if (!recorder) {
+  if (!recorder || !recorder.mode) {
     sendStatus("error", { code: "NO_RECORDER", message: "the microphone is unavailable", mic });
     return;
   }
@@ -526,8 +530,14 @@ function toggle() {
   }
   if (phase === "transcribing") return;
   if (phase === "error") {
-    /* Let the next press retry. The common case is the user granting mic
-     * permission after seeing the error. */
+    /* Let the next press retry. Reload whichever part failed to start
+     * (model, recognizer, or microphone helper); otherwise the common case
+     * is the user granting mic permission after seeing the error. */
+    if (!recognizer || !recorder?.mode) {
+      pendingStart = true;
+      init().catch((error) => log("could not retry init", error));
+      return;
+    }
     phase = "idle";
     beginRecording().catch((error) => log("could not retry", error));
     return;
@@ -548,12 +558,20 @@ function shutdown() {
   warmTimer = null;
   if (maxTimer) clearTimeout(maxTimer);
   maxTimer = null;
-  if (standalone) removeState(paths);
   modelAbort?.abort();
   recorder?.killNow();
   recognizer?.terminate();
   recognizer = null;
-  setTimeout(() => process.exit(0), 20);
+  /* Let the state file be removed so the next start sees a clean slate. */
+  if (standalone) {
+    const force = setTimeout(() => process.exit(0), 500);
+    removeState(paths).finally(() => {
+      clearTimeout(force);
+      setTimeout(() => process.exit(0), 20);
+    });
+  } else {
+    setTimeout(() => process.exit(0), 20);
+  }
 }
 
 /* ------------------------------------------------------------------- boot */

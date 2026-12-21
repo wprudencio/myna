@@ -65,7 +65,12 @@ export async function ensureMenubarApp({ bundlePath, onStatus }) {
 
   const source = await fs.readFile(SOURCE, "utf8");
   const icon = await fs.readFile(ICON_SOURCE);
-  const hash = createHash("sha1").update(compiler.stdout).update(source).update(icon).digest("hex");
+  const hash = createHash("sha1")
+    .update(compiler.stdout)
+    .update(source)
+    .update(icon)
+    .update(infoPlist())
+    .digest("hex");
   const binary = join(bundlePath, "Contents", "MacOS", "Myna");
   const hashFile = join(bundlePath, "Contents", "Resources", "source.sha1");
 

@@ -21,16 +21,17 @@ export function typerCandidates(env = process.env) {
   return candidates;
 }
 
-/* argv to type one line of text. Pure; unit tested. */
+/* argv to type one line of text. Pure; unit tested. The `--` separator keeps
+ * a line that starts with a dash from being read as a tool option. */
 export function typerArgs(command, line) {
   switch (command) {
     case "xdotool":
-      return ["type", "--clearmodifiers", line];
+      return ["type", "--clearmodifiers", "--", line];
     case "wtype":
-      return [line];
+      return ["--", line];
     default:
       /* ydotool */
-      return ["type", line];
+      return ["type", "--", line];
   }
 }
 

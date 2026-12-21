@@ -15,9 +15,12 @@ test("candidate tools follow the session", () => {
 });
 
 test("per-tool argv for typing and Enter", () => {
-  assert.deepEqual(typerArgs("xdotool", "hello"), ["type", "--clearmodifiers", "hello"]);
-  assert.deepEqual(typerArgs("wtype", "hello"), ["hello"]);
-  assert.deepEqual(typerArgs("ydotool", "hello"), ["type", "hello"]);
+  assert.deepEqual(typerArgs("xdotool", "hello"), ["type", "--clearmodifiers", "--", "hello"]);
+  assert.deepEqual(typerArgs("wtype", "hello"), ["--", "hello"]);
+  assert.deepEqual(typerArgs("ydotool", "hello"), ["type", "--", "hello"]);
+  assert.deepEqual(typerArgs("wtype", "-5 degrees"), ["--", "-5 degrees"]);
+  assert.deepEqual(typerArgs("xdotool", "-5 degrees"), ["type", "--clearmodifiers", "--", "-5 degrees"]);
+  assert.deepEqual(typerArgs("ydotool", "-5 degrees"), ["type", "--", "-5 degrees"]);
   assert.deepEqual(enterArgs("xdotool"), ["key", "Return"]);
   assert.deepEqual(enterArgs("wtype"), ["-k", "Return"]);
   assert.deepEqual(enterArgs("ydotool"), ["key", "28:1", "28:0"]);
@@ -37,10 +40,10 @@ test("typeText walks candidates until one works", async () => {
   assert.equal(result.ok, true);
   assert.equal(result.command, "ydotool");
   assert.deepEqual(calls, [
-    ["xdotool", "type", "--clearmodifiers", "one"],
-    ["ydotool", "type", "one"],
+    ["xdotool", "type", "--clearmodifiers", "--", "one"],
+    ["ydotool", "type", "--", "one"],
     ["ydotool", "key", "28:1", "28:0"],
-    ["ydotool", "type", "two"],
+    ["ydotool", "type", "--", "two"],
   ]);
 });
 
@@ -52,7 +55,7 @@ test("typeText stops instead of switching tools mid-text", async () => {
     which: () => true,
     run: async (command, args) => {
       calls.push([command, ...args]);
-      if (command === "xdotool" && args[2] === "two") return { code: 1 };
+      if (command === "xdotool" && args.at(-1) === "two") return { code: 1 };
       return { code: 0 };
     },
   });
