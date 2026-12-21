@@ -954,6 +954,7 @@ async function runTui(options, paths, logger) {
     const id = ++recognizerAttempt;
     state.model.state = "loading";
     state.model.message = "reading the vocabulary…";
+    state.model.error = null;
     schedule();
 
     if (recognizer) {
@@ -1023,8 +1024,15 @@ async function runTui(options, paths, logger) {
       state.error = null;
       state.help = false;
       if (kind === "download") startModel();
-      else if (kind === "recognizer") loadRecognizer();
-      else if (kind === "mic") recheckMic();
+      else if (kind === "recognizer") {
+        /* Leave the error screen while the new recognizer loads; a failed
+         * attempt sets the phase back to error from loadRecognizer. */
+        setPhase("boot");
+        loadRecognizer();
+      } else if (kind === "mic") {
+        setPhase("idle");
+        recheckMic();
+      }
       return;
     }
     if (state.phase === "idle" && (state.mic.permission === "denied" || state.mic.state === "error")) {
@@ -1049,6 +1057,10 @@ async function runTui(options, paths, logger) {
     if (state.help) {
       state.help = false;
       schedule();
+      return;
+    }
+    if (state.phase === "boot") {
+      quit(0);
       return;
     }
     if (shiftRecording) cancelShiftChord();
