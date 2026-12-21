@@ -346,27 +346,29 @@ export class Recorder extends EventEmitter {
 
     const wait = new Promise((resolve, reject) => {
       let settled = false;
-      const timeout = setTimeout(() => {
+      let timeout = null;
+      const finish = (error) => {
         if (settled) return;
         settled = true;
+        if (timeout) clearTimeout(timeout);
+        this.removeListener("_ready", onReady);
+        if (this._warmReject === rejectWarm) this._warmReject = null;
+        if (error) reject(error);
+        else resolve();
+      };
+      const rejectWarm = (error) => finish(error);
+      const onReady = () => finish();
+      timeout = setTimeout(() => {
         const error = new RecorderError("the microphone did not start", {
           code: "TIMEOUT",
           detail: this.stderrLines.join("\n"),
         });
+        finish(error);
         this._stopProcess();
-        reject(error);
       }, timeoutMs ?? (this.permission === "notDetermined" ? 120_000 : 12_000));
 
-      const finish = (error) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timeout);
-        if (error) reject(error);
-        else resolve();
-      };
-
-      this._warmReject = (error) => finish(error);
-      this.once("_ready", () => finish());
+      this._warmReject = rejectWarm;
+      this.once("_ready", onReady);
     });
 
     child.stdout.on("data", (chunk) => this._onStdout(chunk));
@@ -389,6 +391,8 @@ export class Recorder extends EventEmitter {
       this.starting = null;
       if (this.intentional) {
         this.intentional = false;
+        /* Unblock a warm() that was cancelled before the first audio chunk. */
+        this._warmReject?.(new RecorderError("the microphone was stopped", { code: "STOPPED" }));
         return;
       }
       const detail = this.stderrLines.join("\n");
@@ -470,9 +474,15 @@ export class Recorder extends EventEmitter {
   async stop() {
     const child = this.child;
     await this._stopProcess();
-    if (this.child === child) this.child = null;
+    if (this.child === child) {
+      this.child = null;
+      this.ready = false;
+    }
     this.ready = false;
     this.tail = Buffer.alloc(0);
+    const reject = this._warmReject;
+    this._warmReject = null;
+    reject?.(new RecorderError("the microphone was stopped", { code: "STOPPED" }));
   }
 
   killNow() {
@@ -488,6 +498,9 @@ export class Recorder extends EventEmitter {
         child.kill("SIGKILL");
       } catch {}
     }
+    const reject = this._warmReject;
+    this._warmReject = null;
+    reject?.(new RecorderError("the microphone was stopped", { code: "STOPPED" }));
   }
 
   async dispose() {
