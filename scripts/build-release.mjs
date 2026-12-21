@@ -290,19 +290,35 @@ The only network request is the first-run model download.
 
   await fs.rm(dmg, { force: true });
   console.log(`creating the ${target.name} DMG`);
-  run("hdiutil", [
-    "create",
-    "-volname",
-    "Myna",
-    "-srcfolder",
-    work,
-    "-ov",
-    "-format",
-    "ULMO",
-    "-fs",
-    "HFS+",
-    dmg,
-  ]);
+  try {
+    run("hdiutil", [
+      "create",
+      "-volname",
+      "Myna",
+      "-srcfolder",
+      work,
+      "-ov",
+      "-format",
+      "ULMO",
+      "-fs",
+      "HFS+",
+      dmg,
+    ]);
+  } catch (error) {
+    /* Some sandboxed or headless sessions cannot start the disk-image helper
+     * that `hdiutil create` needs. makehybrid only writes files, so build the
+     * same HFS+ volume and compress it with convert instead. */
+    const reason = error.message.split("\n")[0];
+    console.log(`  hdiutil create unavailable (${reason}); building with makehybrid`);
+    const raw = join(DIST, `.dmg-root-${target.name}.raw.dmg`);
+    await fs.rm(raw, { force: true });
+    try {
+      run("hdiutil", ["makehybrid", "-o", raw, "-hfs", "-hfs-volume-name", "Myna", work]);
+      run("hdiutil", ["convert", raw, "-format", "ULMO", "-o", dmg]);
+    } finally {
+      await fs.rm(raw, { force: true });
+    }
+  }
   sign(dmg);
   run("hdiutil", ["verify", dmg]);
   await fs.rm(work, { recursive: true, force: true });
