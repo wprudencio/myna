@@ -110,6 +110,8 @@ async function runFile(options, paths, logger) {
   await ensureModel({
     paths,
     onProgress: (progress) => {
+      /* Cached weights report as fully loaded before any transfer starts. */
+      if (progress.total > 0 && progress.loaded >= progress.total) return;
       const now = Date.now();
       const elapsed = (now - lastAt) / 1000;
       if (elapsed >= 0.25) {
