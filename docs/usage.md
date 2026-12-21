@@ -92,11 +92,14 @@ configurable in [Configuration](configuration.md).
 
 ## Clipboard and history
 
-In both output modes, the transcript is written to the clipboard. Myna keeps the
-**last 100 transcripts** in `~/.myna/history.json`; the menu shows the most recent
-one and can copy it again.
+In **Copy to clipboard** mode, the transcript is written to the clipboard. In
+**Type at cursor** mode, Myna types it at the cursor and leaves the clipboard
+alone. In both modes it keeps the **last 100 transcripts** in
+`~/.myna/history.json`; the menu shows the most recent one and can copy it
+again.
 
-Myna does not read the clipboard. It only writes the transcript to it.
+Myna does not read the clipboard. It only writes a transcript to it in **Copy to
+clipboard** mode.
 
 ## Language
 

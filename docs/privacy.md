@@ -38,8 +38,9 @@ The default **Copy to clipboard** mode does not need Accessibility permission.
 
 ## macOS-side storage
 
-The app stores the sound preference and the first-run welcome flag in macOS
-`UserDefaults` under `com.wprudencio.myna`.
+The app stores the sound preference, first-run flags, and a fallback copy of the
+output mode in macOS `UserDefaults` under `com.wprudencio.myna`. The shortcut and
+output mode themselves live in `~/.myna/config.json`.
 
 ## Delete your data
 

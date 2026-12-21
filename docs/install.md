@@ -86,7 +86,8 @@ Myna uses the current default input device. Change it in
 The default **Copy to clipboard** mode needs no extra permission.
 
 If you choose **After dictation → Type at cursor**, macOS asks for
-**Accessibility** access. This lets Myna type the transcript for you.
+**Accessibility** access. This lets Myna type the transcript at the cursor, and
+the clipboard is not touched.
 
 **System Settings → Privacy & Security → Accessibility → Myna**
 
