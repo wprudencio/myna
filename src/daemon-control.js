@@ -24,6 +24,7 @@ import {
   writeConfig,
   writeMenubarConfig,
 } from "./daemon-config.js";
+import { VERSION } from "./args.js";
 import { parseHotkey } from "./hotkey.js";
 import { ensureMenubarApp } from "./menubar.js";
 import { resolveHome } from "./model.js";
@@ -41,6 +42,7 @@ Usage
   myna daemon stop               stop the daemon
   myna daemon status             show status
   myna daemon toggle             toggle recording (also a test hook)
+  myna daemon --version          print the daemon version
 
 Options for start
   --home <dir>        cache/config directory (default ~/.myna)
@@ -113,14 +115,26 @@ function formatUptime(startedAt) {
   return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-async function describeState(paths) {
+export async function describeState(paths) {
   const state = await readState(paths);
   if (!state) {
-    return { running: false, state: null };
+    return { state: null, headless: false, uiAlive: false, daemonAlive: false, running: false };
   }
-  const uiAlive = isProcessAlive(Number(state.appPid));
-  const daemonAlive = isProcessAlive(Number(state.daemonPid));
-  return { running: uiAlive, daemonAlive, state };
+  const appPid = Number(state.appPid);
+  const daemonPid = Number(state.daemonPid);
+  /* Headless daemons write their own pid into both fields. Older state files
+   * did the same without the flag, so equal live PIDs also mean headless. */
+  const samePid = Number.isInteger(appPid) && appPid > 0 && appPid === daemonPid;
+  const headless = Boolean(state.headless) || samePid;
+  const uiAlive = !headless && isProcessAlive(appPid);
+  const daemonAlive = isProcessAlive(daemonPid);
+  return {
+    state,
+    headless,
+    uiAlive,
+    daemonAlive,
+    running: daemonAlive && (headless || uiAlive),
+  };
 }
 
 async function waitForExit(pid, timeoutMs) {
@@ -132,13 +146,26 @@ async function waitForExit(pid, timeoutMs) {
   return !isProcessAlive(pid);
 }
 
-async function cleanupStale(paths, state) {
-  if (!state) return;
-  if (!isProcessAlive(Number(state.appPid)) && isProcessAlive(Number(state.daemonPid))) {
+async function cleanupStale(paths, current) {
+  if (!current.state) return;
+  /* Half-dead remnants: kill whichever side is still around before starting
+   * fresh, so the new process never fights an orphan for the same files. */
+  if (current.uiAlive && !current.daemonAlive) {
     try {
-      process.kill(Number(state.daemonPid), "SIGTERM");
+      process.kill(Number(current.state.appPid), "SIGTERM");
     } catch {}
-    await waitForExit(Number(state.daemonPid), 2000);
+    if (!(await waitForExit(Number(current.state.appPid), 3000))) {
+      try {
+        process.kill(Number(current.state.appPid), "SIGKILL");
+      } catch {}
+      await waitForExit(Number(current.state.appPid), 1000);
+    }
+  }
+  if (!current.uiAlive && current.daemonAlive) {
+    try {
+      process.kill(Number(current.state.daemonPid), "SIGTERM");
+    } catch {}
+    await waitForExit(Number(current.state.daemonPid), 2000);
   }
   await removeState(paths);
 }
@@ -163,12 +190,18 @@ async function start(options, paths) {
     console.log(`  status    ${current.state.status ?? "unknown"}`);
     console.log(`  shortcut  ${parsed.label}`);
     if (config.output === "type") console.log(`  output    type at cursor`);
-    if (options.hotkey || options.sounds !== null || options.warm !== null || options.output !== null) {
+    if (
+      options.hotkey ||
+      options.sounds !== null ||
+      options.warm !== null ||
+      options.recorder !== null ||
+      options.output !== null
+    ) {
       console.log(`  note      stop and start to apply the new settings`);
     }
     return 0;
   }
-  await cleanupStale(paths, current.state);
+  await cleanupStale(paths, current);
 
   if (process.platform === "darwin") return await startMenubar(paths, config, parsed, files);
   return await startHeadless(paths, config, parsed, files);
@@ -273,7 +306,7 @@ async function stop(paths) {
   }
   const appPid = Number(current.state.appPid);
   const daemonPid = Number(current.state.daemonPid);
-  if (isProcessAlive(appPid)) {
+  if (current.uiAlive) {
     try {
       process.kill(appPid, "SIGTERM");
     } catch (error) {
@@ -286,7 +319,7 @@ async function stop(paths) {
       await waitForExit(appPid, 1000);
     }
   }
-  if (isProcessAlive(daemonPid)) {
+  if (current.daemonAlive) {
     try {
       process.kill(daemonPid, "SIGTERM");
     } catch {}
@@ -294,6 +327,7 @@ async function stop(paths) {
       try {
         process.kill(daemonPid, "SIGKILL");
       } catch {}
+      await waitForExit(daemonPid, 1000);
     }
   }
   await removeState(paths);
@@ -303,20 +337,25 @@ async function stop(paths) {
 
 async function status(paths) {
   const current = await describeState(paths);
-  if (!current.state || (!current.running && !current.daemonAlive)) {
+  if (!current.state || (!current.uiAlive && !current.daemonAlive)) {
     console.log("myna daemon is not running");
     return 0;
   }
   const state = current.state;
-  console.log(`myna daemon · ${current.running ? "running" : "daemon-only"}`);
+  const label = current.running ? "running" : current.uiAlive ? "ui-only" : "daemon-only";
+  console.log(`myna daemon · ${label}`);
   console.log(`  status    ${state.status ?? "unknown"}${state.message ? ` — ${state.message}` : ""}`);
   console.log(`  mic       ${state.mic ?? "cold"}`);
   console.log(`  shortcut  ${state.hotkey || parseHotkey(DEFAULT_CONFIG.hotkey).label}`);
   if (state.hotkeyError) console.log(`  shortcut! ${state.hotkeyError}`);
   console.log(`  since     ${formatUptime(state.startedAt)}`);
-  if (state.appPid && state.appPid !== state.daemonPid) console.log(`  ui pid    ${state.appPid}`);
+  if (current.headless) console.log(`  mode      headless`);
+  if (current.uiAlive) console.log(`  ui pid    ${state.appPid}`);
   if (state.daemonPid) console.log(`  daemon    ${state.daemonPid}`);
-  if (!current.running && current.daemonAlive) {
+  if (current.uiAlive && !current.daemonAlive) {
+    console.log("  note      the daemon stopped; choose Restart Daemon in the menu, or run stop");
+  }
+  if (!current.uiAlive && current.daemonAlive && !current.headless) {
     console.log("  note      the menu bar app is gone; stop will clean this up");
   }
   return 0;
@@ -344,7 +383,7 @@ export async function runDaemonCommand(argv) {
     return 0;
   }
   if (argv[0] === "--version" || argv[0] === "-v") {
-    console.log("myna daemon");
+    console.log(`myna daemon ${VERSION}`);
     return 0;
   }
 
@@ -363,6 +402,10 @@ export async function runDaemonCommand(argv) {
   }
   if (commandOptions.help) {
     console.log(usage());
+    return 0;
+  }
+  if (commandOptions.version) {
+    console.log(`myna daemon ${VERSION}`);
     return 0;
   }
 

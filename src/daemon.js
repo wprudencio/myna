@@ -96,6 +96,7 @@ function writeDaemonState(state, extra = {}) {
   const body = {
     appPid: process.pid,
     daemonPid: process.pid,
+    headless: true,
     status: state,
     mic,
     hotkey: parseHotkey(config.hotkey).label,
