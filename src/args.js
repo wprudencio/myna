@@ -24,6 +24,7 @@ export function parseArgs(argv) {
     kitty: true,
     cold: false,
     warm: false,
+    /* Kept for older scripts; the tinyasr WebAssembly recognizer ignores them. */
     ep: "auto",
     threads: 0,
     recorder: null,
@@ -178,8 +179,8 @@ Options
   --no-history       do not save transcripts
   --no-kitty         do not use the kitty keyboard protocol
   --no-color         plain text
-  --ep <name>        auto, cpu or coreml (default auto)
-  --threads <n>      ONNX Runtime CPU threads
+  --ep <name>        ignored (kept for older scripts)
+  --threads <n>      ignored (kept for older scripts)
   --recorder <cmd>   custom recorder: must write s16le 16 kHz mono to stdout
   --file <path>      transcribe an audio file and print it
   --json             with --file, print a JSON object
@@ -188,7 +189,7 @@ Options
   --help, -h         this text
   --version, -v      print the version
 
-The first run downloads Parakeet Redux (~363 MB) into ~/.myna/models.
+The first run downloads TinyASR (~358 MB) into ~/.myna/models.
 On macOS, a tiny microphone helper is compiled once with swiftc. On Linux,
 recording uses arecord/SoX/ffmpeg and typing uses wtype/xdotool/ydotool.
 Audio never leaves this machine.

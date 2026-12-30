@@ -394,7 +394,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         box.informativeText = """
         Press Control-Option-Space to start dictating. Press it again to stop.
 
-        The first launch downloads the speech model (about 363 MB) in the \
+        The first launch downloads the speech model (about 358 MB) in the \
         background. Audio and transcripts stay on this Mac.
 
         In the menu, choose whether Myna should copy the text or type it at \

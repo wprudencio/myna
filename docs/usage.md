@@ -103,13 +103,18 @@ clipboard** mode.
 
 ## Language
 
-Parakeet Redux understands **25 European languages**:
+TinyASR's European packs understand **31 languages**:
 
-English, German, French, Spanish, Italian, Portuguese, Russian, Ukrainian,
-Croatian, Slovenian, Latvian, Lithuanian, Estonian, Finnish, Swedish, Danish,
-Dutch, Polish, Czech, Slovak, Hungarian, Romanian, Bulgarian, Greek, and Maltese.
+English, Russian, Ukrainian, Spanish, Italian, Portuguese, French, German,
+Dutch, Swedish, Norwegian, Danish, Icelandic, Afrikaans, Polish, Czech, Slovak,
+Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian, Hungarian,
+Finnish, Estonian, Lithuanian, Latvian, Romanian, Albanian, and Greek.
 
-There is no language switch; speak naturally.
+There is no language switch. Myna identifies the spoken language automatically,
+then runs the matching pack. Maltese was covered by the previous Parakeet model
+and is not part of TinyASR yet. Very short or ambiguous recordings can be
+misidentified; speaking a full sentence or two gives the detector more to work
+with.
 
 ## Start at login (optional)
 

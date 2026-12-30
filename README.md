@@ -17,20 +17,20 @@
   <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/arch-apple%20%C2%B7%20intel-14211f">
   <img alt="Linux" src="https://img.shields.io/badge/Linux-x64%20%C2%B7%20arm64-FCC624?logo=linux&logoColor=black">
   <img alt="100% local, offline" src="https://img.shields.io/badge/100%25%20local%20%C2%B7%20offline-3fa66a">
-  <img alt="25 languages" src="https://img.shields.io/badge/25-languages-8b5cf6">
-  <img alt="Parakeet Redux" src="https://img.shields.io/badge/ASR-Parakeet%20Redux-14b8a6">
-  <img alt="version" src="https://img.shields.io/badge/version-1.4.0-ff8a00">
+  <img alt="31 languages" src="https://img.shields.io/badge/31-languages-8b5cf6">
+  <img alt="TinyASR" src="https://img.shields.io/badge/ASR-TinyASR-14b8a6">
+  <img alt="version" src="https://img.shields.io/badge/version-1.5.0-ff8a00">
   <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-3fa66a">
 </p>
 
 <p align="center">
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.4.0-arm64.dmg"><b>⬇ macOS · Apple Silicon</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.5.0-arm64.dmg"><b>⬇ macOS · Apple Silicon</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.4.0-x64.dmg"><b>Intel</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/Myna-1.5.0-x64.dmg"><b>Intel</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.4.0-linux-x64.tar.gz"><b>Linux · x64</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.5.0-linux-x64.tar.gz"><b>Linux · x64</b></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.4.0-linux-arm64.tar.gz"><b>arm64</b></a>
+  <a href="https://github.com/wprudencio/myna/releases/latest/download/myna-1.5.0-linux-arm64.tar.gz"><b>arm64</b></a>
   <br>
   <sub>Linux also ships as an AppImage in the same release · Not sure which Mac? <b>Apple menu → About This Mac</b> shows Chip or Processor.</sub>
 </p>
@@ -39,9 +39,9 @@
 
 - **One shortcut.** **⌃⌥Space** starts and stops dictation from any app; change it from the menu.
 - **Your choice of output.** The transcript lands on the clipboard — or Myna types it at your cursor, without ever touching the clipboard.
-- **Local speech recognition.** Parakeet Redux on ONNX Runtime, on the CPU. Audio and text never leave the Mac.
-- **25 European languages** — Portuguese, English, Spanish, French, German, and 20 more. No language settings; speak naturally.
-- **Just a bird in the menu bar.** No Dock icon, no terminal, no account. About 35 MB, plus 363 MB for the model on first launch.
+- **Local speech recognition.** TinyASR's quantized int4 models on WebAssembly, on the CPU. Audio and text never leave the Mac.
+- **31 European languages** — English, Portuguese, Spanish, French, German, and 26 more. No language settings; the spoken language is detected automatically.
+- **Just a bird in the menu bar.** No Dock icon, no terminal, no account. About 30 MB, plus 358 MB for the model on first launch.
 
 ## 🚀 Install
 
@@ -76,8 +76,8 @@ Details in [docs/privacy.md](docs/privacy.md).
 
 ## 🧡 Credits
 
-- Speech recognition: [mrfakename/parakeet-redux-ONNX](https://huggingface.co/mrfakename/parakeet-redux-ONNX)
-  (CC-BY-4.0), running on [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT).
+- Speech recognition: [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)
+  and [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) (Apache-2.0), running as WebAssembly.
 - Menu bar app: Swift, AppKit, Carbon. Daemon and recognizer: Node.js.
 - Brand art: drawn in Swift and rendered by `scripts/render-icon.swift`; the
   original hero art was generated with Meta Muse.

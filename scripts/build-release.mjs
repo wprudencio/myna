@@ -6,7 +6,7 @@
  * Usage:
  *   node scripts/build-release.mjs
  *
- * Each app bundles its own Node runtime and ONNX Runtime slice for one
+ * Each app bundles its own Node runtime and tinyasr WebAssembly module for one
  * architecture, the Swift menu bar host, and the Swift microphone helper.
  * The model is downloaded on first launch and is not part of the app.
  */
@@ -26,15 +26,11 @@ const TARGETS = [
   {
     name: "arm64",
     swiftArch: "arm64",
-    nodeArch: "arm64",
-    ortArch: "arm64",
     label: "Apple Silicon (arm64)",
   },
   {
     name: "x64",
     swiftArch: "x86_64",
-    nodeArch: "x64",
-    ortArch: "x64",
     label: "Intel (x64)",
   },
 ];
@@ -145,6 +141,7 @@ async function copyRuntime(target, nodeBinary) {
     "hotkey.js",
     "model.js",
     "recorder.js",
+    "tinyasr.js",
     "typer.js",
     "util.js",
   ];
@@ -152,24 +149,11 @@ async function copyRuntime(target, nodeBinary) {
     await fs.copyFile(join(ROOT, "src", file), join(appRuntime, "src", file));
   }
 
-  console.log(`copying ONNX Runtime for darwin ${target.ortArch}`);
-  const ort = join(appRuntime, "node_modules", "onnxruntime-node");
-  const common = join(appRuntime, "node_modules", "onnxruntime-common");
-  await fs.mkdir(ort, { recursive: true });
-  await fs.copyFile(join(ROOT, "node_modules/onnxruntime-node/package.json"), join(ort, "package.json"));
-  await fs.cp(join(ROOT, "node_modules/onnxruntime-node/dist"), join(ort, "dist"), {
-    recursive: true,
-  });
-  await fs.cp(
-    join(ROOT, "node_modules/onnxruntime-node/bin/napi-v6/darwin", target.ortArch),
-    join(ort, "bin/napi-v6/darwin", target.ortArch),
-    { recursive: true }
-  );
-  await fs.mkdir(common, { recursive: true });
-  await fs.copyFile(join(ROOT, "node_modules/onnxruntime-common/package.json"), join(common, "package.json"));
-  await fs.cp(join(ROOT, "node_modules/onnxruntime-common/dist"), join(common, "dist"), {
-    recursive: true,
-  });
+  console.log("copying the tinyasr WebAssembly module");
+  await fs.mkdir(join(appRuntime, "assets"), { recursive: true });
+  for (const file of ["tinyasr.wasm", "tinyasr-relaxed.wasm"]) {
+    await fs.copyFile(join(ROOT, "assets", file), join(appRuntime, "assets", file));
+  }
 
   await fs.copyFile(join(ROOT, "assets", "Myna.icns"), join(resources, "Myna.icns"));
   await fs.cp(join(ROOT, "assets", "licenses"), join(resources, "licenses"), { recursive: true });
@@ -183,19 +167,11 @@ function sign(path, extra = []) {
 async function signApp(target) {
   const app = appPath(target);
   const resources = join(app, "Contents", "Resources");
-  const appRuntime = join(resources, "app");
-  const ort = join(
-    appRuntime,
-    "node_modules/onnxruntime-node/bin/napi-v6/darwin",
-    target.ortArch
-  );
 
   console.log(`signing nested binaries (ad-hoc, ${target.name})`);
   const targets = [
     join(resources, "runtime", "node"),
     join(resources, "bin", "myna-recorder"),
-    join(ort, "onnxruntime_binding.node"),
-    join(ort, "libonnxruntime.1.23.2.dylib"),
     join(app, "Contents", "MacOS", "Myna"),
   ];
   for (const path of targets) {
@@ -271,7 +247,7 @@ DMG from the release page.
 1. Drag Myna into Applications.
 2. Open Myna from Applications.
 3. The menu bar bird appears. The first launch downloads the speech model
-   (about 363 MB) in the background.
+   (about 358 MB) in the background.
 4. Press Control-Option-Space to start dictating. Press it again to stop.
 
 Myna lives in the menu bar. There is no Dock icon and no terminal setup.

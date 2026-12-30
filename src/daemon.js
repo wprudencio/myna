@@ -190,22 +190,16 @@ async function initModel() {
   try {
     await client.load({
       modelDir: paths.models,
-      ep: "auto",
-      threads: 0,
       onStatus: (event) => {
         if (shuttingDown) return;
         const messages = {
-          vocab: "reading the vocabulary…",
-          preprocessor: "opening the preprocessor…",
-          decoder: "opening the decoder…",
-          encoder: "opening the encoder…",
+          wasm: "opening the recognizer…",
+          vad: "reading the voice activity model…",
+          language: "reading the language identifier…",
+          model: "opening the language model…",
           warmup: "warming up the recognizer…",
         };
-        if (event.phase === "encoder-fallback") {
-          sendStatus("loading", { detail: "CoreML unavailable; using the CPU…" });
-        } else if (messages[event.phase]) {
-          sendStatus("loading", { detail: messages[event.phase] });
-        }
+        if (messages[event.phase]) sendStatus("loading", { detail: messages[event.phase] });
       },
     });
   } catch (error) {
@@ -473,6 +467,7 @@ async function transcribe(pcm) {
       encodeMs: result.encodeMs,
       decodeMs: result.decodeMs,
       device: recognizer.device,
+      language: result.language,
     };
     history = addHistory(history, entry, HISTORY_LIMIT);
     saveHistory(paths.history, history).catch((error) => log("could not save history", error));

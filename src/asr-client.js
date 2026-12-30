@@ -104,7 +104,7 @@ export class RecognizerClient {
     this.pending.clear();
   }
 
-  load({ modelDir, ep, threads, onStatus }) {
+  load({ modelDir, onStatus }) {
     if (this.pendingLoad) return this.pendingLoad.promise;
     this.statusHandler = onStatus;
     let resolve;
@@ -114,7 +114,7 @@ export class RecognizerClient {
       reject = rej;
     });
     this.pendingLoad = { promise, resolve, reject };
-    this._send({ type: "load", modelDir, ep, threads }, reject);
+    this._send({ type: "load", modelDir }, reject);
     return promise;
   }
 

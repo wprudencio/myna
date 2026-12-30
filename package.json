@@ -1,7 +1,7 @@
 {
   "name": "myna",
-  "version": "1.4.0",
-  "description": "A tiny macOS menu bar dictation app. Local speech recognition, powered by Parakeet Redux and ONNX Runtime.",
+  "version": "1.5.0",
+  "description": "A tiny macOS menu bar dictation app. Local speech recognition, powered by TinyASR and WebAssembly.",
   "type": "module",
   "files": [
     "src",
@@ -17,11 +17,11 @@
     "stt",
     "dictation",
     "myna",
-    "parakeet",
+    "tinyasr",
     "macos",
     "menu-bar",
     "clipboard",
-    "onnx",
+    "webassembly",
     "push-to-talk",
     "local-first"
   ],
@@ -35,9 +35,6 @@
   },
   "engines": {
     "node": ">=20.3"
-  },
-  "dependencies": {
-    "onnxruntime-node": "1.23.2"
   },
   "repository": {
     "type": "git",

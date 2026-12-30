@@ -98,7 +98,7 @@ field as `null` to use the built-in helper.
 | `daemon.json` | Live status and PIDs for this launch |
 | `daemon.log` | Diagnostic log |
 | `history.json` | The last 100 transcripts |
-| `models/` | Parakeet Redux files |
+| `models/` | TinyASR language packs and support models |
 | `bin/` | Only used by development builds; the packaged app uses its bundled helper |
 
 If `config.json` is not valid JSON, `myna daemon start` reports the parse error

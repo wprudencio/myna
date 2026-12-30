@@ -74,15 +74,16 @@ accepts typing. Secure input fields may ignore synthetic keystrokes.
 
 - Speak after pressing the shortcut; the menu bar should show a timer.
 - Check the input device and its level in **System Settings → Sound → Input**.
-- Parakeet Redux is trained on 25 European languages. Speech in other languages
-  may be unreliable.
+- TinyASR's European packs cover 31 languages. Speech in other languages, or
+  Maltese, may be unreliable. Very short clips can also be misidentified by the
+  language detector; speaking a full sentence helps.
 - Very quiet or very noisy audio can produce an empty result.
 - Open the menu; if it shows an error, see the log below.
 
 ## The first download is slow or stuck
 
-The model is about **363 MB** and is fetched in resumable chunks. A slow
-connection can take several minutes.
+The model files total about **358 MB** and are fetched in resumable chunks. A
+slow connection can take several minutes.
 
 1. Quit Myna.
 2. Reopen it. The download resumes from the completed chunks.
@@ -95,9 +96,10 @@ After it finishes, dictation works offline.
 
 ## The app uses too much CPU or memory
 
-The first load warms the recognizer and can use a CPU core for a few seconds.
-During transcription the encoder is CPU-heavy by design. The model uses roughly
-350 MB of memory while loaded.
+The first load prepares the recognizer and can use a CPU core for a moment.
+During transcription the WebAssembly recognizer is CPU-heavy by design. The
+loaded language packs use roughly 100–180 MB of memory, and at most two packs
+stay loaded at once.
 
 If the Mac is busy, transcription takes longer. Closing other memory-heavy apps
 helps. Quit Myna when you do not need it.

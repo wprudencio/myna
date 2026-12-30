@@ -141,19 +141,16 @@ async function runFile(options, paths, logger) {
 
   const recognizer = new Recognizer();
   const statusMessages = {
-    vocab: "reading the vocabulary…",
-    preprocessor: "opening the preprocessor…",
-    decoder: "opening the decoder…",
-    encoder: "opening the encoder…",
+    wasm: "opening the recognizer…",
+    vad: "reading the voice activity model…",
+    language: "reading the language identifier…",
+    model: "opening the language model…",
     warmup: "warming up the recognizer…",
   };
   await recognizer.load({
     modelDir: paths.models,
-    ep: options.ep,
-    threads: options.threads,
     onStatus: (event) => {
-      if (event.phase === "encoder-fallback") status("CoreML unavailable; falling back to the CPU…", true);
-      else if (statusMessages[event.phase]) status(statusMessages[event.phase], true);
+      if (statusMessages[event.phase]) status(statusMessages[event.phase], true);
     },
   });
   clear();
@@ -194,6 +191,7 @@ async function runFile(options, paths, logger) {
           {
             text: result.text,
             file: options.file,
+            language: result.language,
             audioSec: result.audioSec,
             chunks: result.chunks,
             encodeMs: result.encodeMs,
@@ -721,6 +719,7 @@ async function runTui(options, paths, logger) {
         encodeMs: result.encodeMs,
         decodeMs: result.decodeMs,
         device: recognizer.device,
+        language: result.language,
       };
       state.history = addHistory(state.history, entry, HISTORY_LIMIT);
       state.selected = 0;
@@ -955,7 +954,7 @@ async function runTui(options, paths, logger) {
     if (quitting) return;
     const id = ++recognizerAttempt;
     state.model.state = "loading";
-    state.model.message = "reading the vocabulary…";
+    state.model.message = "opening the recognizer…";
     state.model.error = null;
     schedule();
 
@@ -968,23 +967,16 @@ async function runTui(options, paths, logger) {
     try {
       await client.load({
         modelDir: paths.models,
-        ep: options.ep,
-        threads: options.threads,
         onStatus: (event) => {
           if (id !== recognizerAttempt || quitting) return;
           const messages = {
-            vocab: "reading the vocabulary…",
-            preprocessor: "opening the preprocessor…",
-            decoder: "opening the decoder…",
-            encoder: "opening the encoder…",
+            wasm: "opening the recognizer…",
+            vad: "reading the voice activity model…",
+            language: "reading the language identifier…",
+            model: "opening the language model…",
             warmup: "warming up the recognizer…",
-            "warmup-error": "warmup failed; continuing…",
           };
-          if (event.phase === "encoder-fallback") {
-            state.model.message = "CoreML unavailable; falling back to the CPU…";
-          } else if (messages[event.phase]) {
-            state.model.message = messages[event.phase];
-          }
+          if (messages[event.phase]) state.model.message = messages[event.phase];
           schedule();
         },
       });

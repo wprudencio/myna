@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { renderToString } from "../src/tui.js";
+import { MODEL_FILES } from "../src/model.js";
 import { stripAnsi, visibleWidth } from "../src/util.js";
 
 const now = Date.now();
@@ -87,15 +88,14 @@ const screens = {
     model: {
       state: "downloading",
       files: [
-        { name: "vocab.txt", size: 93_939, loaded: 93_939 },
-        { name: "preprocessor.onnx", size: 1_224_294, loaded: 1_224_294 },
-        { name: "decoder_joint-model.int8.onnx", size: 18_221_404, loaded: 18_221_404 },
-        { name: "encoder-model.onnx", size: 343_841_943, loaded: 100_000_000 },
+        { name: "silero_vad.onnx.gz", size: 1_936_861, loaded: 1_936_861 },
+        { name: "tinylid.bin.gz", size: 3_877_996, loaded: 3_877_996 },
+        { name: "en-ru-uk.tzf.gz", size: 33_400_935, loaded: 15_000_000 },
       ],
-      loaded: 100_000_000,
-      total: 363_000_000,
+      loaded: 20_814_857,
+      total: 39_215_792,
       speed: 10_000_000,
-      activeFile: "encoder-model.onnx",
+      activeFile: "en-ru-uk.tzf.gz",
       device: null,
       message: "",
       error: null,
@@ -134,8 +134,28 @@ test("screens contain their defining text", () => {
   assert.match(renderToString(screens.help, 100, 28), /KEYS/);
   assert.match(renderToString(screens.error, 100, 28), /RECOGNIZER FAILED/);
   assert.match(renderToString(screens.boot, 100, 28), /SETTING UP/);
-  assert.match(renderToString(screens.boot, 100, 28), /encoder-model\.onnx/);
-  assert.match(renderToString(screens.boot, 100, 28), /29%/);
+  assert.match(renderToString(screens.boot, 100, 28), /en-ru-uk\.tzf\.gz/);
+  assert.match(renderToString(screens.boot, 100, 28), /44%/);
+  assert.match(renderToString(screens["idle empty"], 100, 28), /TinyASR/);
+});
+
+test("the boot screen fits every model file", () => {
+  const files = MODEL_FILES.map((file) => ({ name: file.name, size: file.size, loaded: 0 }));
+  const total = MODEL_FILES.reduce((sum, file) => sum + file.size, 0);
+  const value = view({
+    phase: "boot",
+    model: {
+      ...screens.boot.model,
+      files,
+      loaded: 0,
+      total,
+      activeFile: null,
+    },
+  });
+  const text = renderToString(value, 100, 28);
+  assert.equal(text.split("\n").length, 28);
+  assert.match(text, /en-ru-uk\.tzf\.gz/);
+  assert.match(text, /el\.tzf\.gz/);
 });
 
 test("color output wraps and strips back to the plain render", () => {

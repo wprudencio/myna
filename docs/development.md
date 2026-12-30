@@ -1,7 +1,8 @@
 # Development
 
-Myna is a native Swift menu bar host around a small Node daemon and an ONNX
-recognizer. The release DMGs are built on macOS and contain no developer tools.
+Myna is a native Swift menu bar host around a small Node daemon and a tinyasr
+WebAssembly recognizer. The release DMGs are built on macOS and contain no
+developer tools.
 
 ## Requirements
 
@@ -29,9 +30,9 @@ npm install
 npm test
 ```
 
-The suite covers the recognizer, WAV parsing, history, hotkey parsing, daemon
-config, and the terminal renderer's snapshot tests. It needs no model,
-microphone, or GUI session.
+The suite covers the recognizer helpers, WAV parsing, history, hotkey parsing,
+daemon config, and the terminal renderer's snapshot tests. It needs no
+downloaded model, microphone, or GUI session.
 
 For UI work, launching the built app with `--shortcut` opens the shortcut picker
 directly:
@@ -53,10 +54,10 @@ Outputs:
 
 - `dist/Myna-arm64.app` — self-contained Apple Silicon app
 - `dist/Myna-x64.app` — self-contained Intel app
-- `dist/Myna-1.4.0-arm64.dmg` — Apple Silicon disk image
-- `dist/Myna-1.4.0-x64.dmg` — Intel disk image
-- `dist/Myna-1.4.0-*.dmg.sha256` — checksums
-- `dist/myna-1.4.0-linux-*.tar.gz` — self-contained Linux builds
+- `dist/Myna-1.5.0-arm64.dmg` — Apple Silicon disk image
+- `dist/Myna-1.5.0-x64.dmg` — Intel disk image
+- `dist/Myna-1.5.0-*.dmg.sha256` — checksums
+- `dist/myna-1.5.0-linux-*.tar.gz` — self-contained Linux builds
   (`npm run build:linux`; AppImages come from `.github/workflows/appimage.yml`)
 
 The script:
@@ -65,7 +66,8 @@ The script:
    ApplicationServices, Carbon, and CoreGraphics
 2. compiles the microphone helper the same way
 3. slices the universal Node runtime with `lipo -thin` into each app
-4. copies the daemon source and only the matching `darwin` ONNX Runtime build
+4. copies the daemon source and the architecture-independent tinyasr
+   WebAssembly module
 5. writes `Info.plist`, the icon, and the licenses
 6. ad-hoc signs every nested Mach-O file and each app bundle
 7. creates both DMGs with LZMA compression, signs them ad-hoc, verifies them,
@@ -87,12 +89,14 @@ MYNA_NODE_BINARY=/path/to/universal/node npm run build
 | `native/menubar.swift` | Menu bar host, shortcut picker, output mode, child process, icon |
 | `native/recorder.swift` | Microphone helper, 16 kHz mono PCM |
 | `src/daemon.js` | Recording state machine, output modes, clipboard, history |
-| `src/asr.js` | ONNX sessions and greedy TDT decoder |
+| `src/asr.js` | tinyasr recognizer, language selection, and pack cache |
+| `src/tinyasr.js` | WebAssembly binding to the tinyasr C API |
 | `src/asr-service.js` | Recognizer process |
 | `src/asr-client.js` | IPC handle for the recognizer |
 | `src/typer.js` | Type at cursor on Linux (wtype/xdotool/ydotool) |
 | `src/recorder.js` | Microphone helper build/launch and custom recorder |
-| `src/model.js` | Resumeable Hugging Face download |
+| `src/model.js` | TinyASR packs, language map, resumable Hugging Face download |
+| `assets/tinyasr*.wasm` | Official tinyasr WebAssembly build (Apache-2.0) |
 | `src/app-config.js` | Turns `config.json` into the menu bar hotkey |
 | `scripts/build-release.mjs` | Two-architecture app and DMG builder |
 | `scripts/render-icon.swift` | Renders the brand mark to the PNG and icns assets |
@@ -115,14 +119,13 @@ Myna.app/Contents/
     runtime/node
     app/
       package.json
-      src/{daemon,asr,model,...}.js
-      node_modules/{onnxruntime-node,onnxruntime-common}
+      src/{daemon,asr,tinyasr,model,...}.js
+      assets/{tinyasr.wasm,tinyasr-relaxed.wasm}
     bin/myna-recorder
     licenses/
       MYNA-LICENSE
       NODE-LICENSE
-      ONNXRUNTIME-LICENSE
-      ONNXRUNTIME-THIRD-PARTY-NOTICES
+      TINYASR-LICENSE
 ```
 
 `Myna.app/Contents/Resources/app/src` contains only the daemon's runtime files;
@@ -142,9 +145,9 @@ For a one-click public release you need an Apple Developer ID and notarization:
 
 ```bash
 for arch in arm64 x64; do
-  xcrun notarytool submit "dist/Myna-1.4.0-$arch.dmg" \
+  xcrun notarytool submit "dist/Myna-1.5.0-$arch.dmg" \
     --keychain-profile myna-notary --wait
-  xcrun stapler staple "dist/Myna-1.4.0-$arch.dmg"
+  xcrun stapler staple "dist/Myna-1.5.0-$arch.dmg"
 done
 ```
 
@@ -155,7 +158,7 @@ Keep the Developer ID private key and notary credentials out of the repository.
 - [ ] `npm test` passes
 - [ ] `npm run build` produces both DMGs and both SHA-256 files
 - [ ] `codesign --verify --deep --strict dist/Myna-arm64.app dist/Myna-x64.app`
-- [ ] `hdiutil verify dist/Myna-1.4.0-arm64.dmg dist/Myna-1.4.0-x64.dmg`
+- [ ] `hdiutil verify dist/Myna-1.5.0-arm64.dmg dist/Myna-1.5.0-x64.dmg`
 - [ ] launch the app for this Mac, confirm the menu bar bird, model load, and a
       dictation in **Copy to clipboard** mode
 - [ ] grant Accessibility, select **Type at cursor**, and confirm a dictation
@@ -170,6 +173,6 @@ Keep the Developer ID private key and notary credentials out of the repository.
 
 ## Licenses
 
-Myna source: MIT. ONNX Runtime: MIT. Node.js: MIT and its bundled third-party
-licenses. The Parakeet Redux model is CC-BY-4.0 and is not redistributed in the
-app.
+Myna source: MIT. tinyasr library and models: Apache-2.0. Node.js: MIT and its
+bundled third-party licenses. The TinyASR model files are not redistributed in
+the app.

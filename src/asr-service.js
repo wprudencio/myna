@@ -1,6 +1,6 @@
-/* ASR service process. Runs the ONNX sessions outside the TUI process so a
- * slow load, a long transcription, or a quit never blocks the interface, and
- * so the TUI can kill it without touching ORT's native teardown. */
+/* ASR service process. Runs the tinyasr WebAssembly recognizer outside the
+ * TUI process so a slow model load or a long transcription never blocks the
+ * interface, and so the TUI can kill it cleanly. */
 
 import { Recognizer } from "./asr.js";
 
@@ -18,11 +18,10 @@ process.on("disconnect", () => process.exit(0));
 process.on("message", async (message) => {
   try {
     if (message.type === "load") {
+      recognizer?.dispose();
       recognizer = new Recognizer();
       await recognizer.load({
         modelDir: message.modelDir,
-        ep: message.ep,
-        threads: message.threads,
         onStatus: (status) => post({ type: "status", status }),
       });
       post({
@@ -42,7 +41,10 @@ process.on("message", async (message) => {
       return;
     }
 
-    if (message.type === "shutdown") process.exit(0);
+    if (message.type === "shutdown") {
+      recognizer?.dispose();
+      process.exit(0);
+    }
   } catch (error) {
     post({
       type: "error",

@@ -6,8 +6,8 @@ Myna is local-first by design.
 
 - **Microphone audio.** The Swift helper captures it and writes raw PCM to the
   local daemon over a pipe.
-- **Transcripts.** Produced by ONNX Runtime on the CPU and written to
-  `~/.myna/history.json` (the last 100 entries).
+- **Transcripts.** Produced by TinyASR running in WebAssembly on the CPU and
+  written to `~/.myna/history.json` (the last 100 entries).
 - **Clipboard contents.** Myna writes the transcript with `pbcopy`. It does not
   read the clipboard.
 - **The model.** Cached in `~/.myna/models` after the first download.
@@ -15,8 +15,9 @@ Myna is local-first by design.
 ## What touches the network
 
 Only the first-run model download from `huggingface.co`. Myna checks the Hub's
-file list to get sizes, then downloads the four model files in resumable ranges.
-There is no account, telemetry, analytics, crash reporting, or update check.
+file list to get sizes, then downloads the TinyASR language packs and support
+models (12 files, about 358 MB) in resumable ranges. There is no account,
+telemetry, analytics, crash reporting, or update check.
 
 After the model is cached, dictation works with the network disconnected.
 
@@ -61,5 +62,6 @@ tccutil reset Microphone com.wprudencio.myna
 ## Model license
 
 The model weights are not part of the app and remain under the
-[Parakeet Redux](https://huggingface.co/moondream/parakeet-redux) license
-(CC-BY-4.0). The Myna source is MIT licensed.
+[TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) license
+(Apache-2.0). The bundled tinyasr WebAssembly module is Apache-2.0 as well.
+The Myna source is MIT licensed.

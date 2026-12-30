@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Build self-contained Linux tarballs: one per architecture (x64, arm64),
- * each carrying a bundled Node runtime, the Myna source, the Linux ONNX
- * Runtime natives, and a `myna` launcher. The model downloads on first
+ * each carrying a bundled Node runtime, the Myna source, the tinyasr
+ * WebAssembly module, and a `myna` launcher. The model downloads on first
  * start, exactly like the macOS app.
  *
  * Runs on any OS — it only copies files and downloads the official Node
@@ -110,7 +110,7 @@ Pick the pieces you need:
 - Clipboard: wl-clipboard (Wayland), xclip or xsel (X11)
 - Type at cursor: wtype (Wayland), xdotool (X11), or ydotool
 
-The speech model (about 363 MB) downloads on first start into ~/.myna/models
+The speech model (about 358 MB) downloads on first start into ~/.myna/models
 and Myna works offline after that. Nothing else touches the network.
 
 Desktop-environment shortcut examples (GNOME, KDE, sway, Hyprland) and a
@@ -142,30 +142,17 @@ async function stageApp(target, nodeBinary) {
   await fs.copyFile(join(ROOT, "bin", "myna.js"), join(app, "app", "bin", "myna.js"));
 
   /* Every src file: the TUI is usable on Linux too, and the daemon needs the
-   * lot. menubar.js is carried along; it exits early on non-darwin. */
+   * lot. menubar.js is carried along; it exits early on non-darwin. The
+   * tinyasr.js WebAssembly binding lives alongside them. */
   for (const file of await fs.readdir(join(ROOT, "src"))) {
     if (!file.endsWith(".js")) continue;
     await fs.copyFile(join(ROOT, "src", file), join(app, "app", "src", file));
   }
 
-  const ort = join(app, "app", "node_modules", "onnxruntime-node");
-  const common = join(app, "app", "node_modules", "onnxruntime-common");
-  const linuxNative = join(ort, "bin", "napi-v6", "linux", target.name);
-  await fs.mkdir(linuxNative, { recursive: true });
-  await fs.copyFile(join(ROOT, "node_modules/onnxruntime-node/package.json"), join(ort, "package.json"));
-  await fs.cp(join(ROOT, "node_modules/onnxruntime-node/dist"), join(ort, "dist"), { recursive: true });
-  /* Copy only the CPU runtime. On Linux x64, npm's postinstall also downloads
-   * CUDA/TensorRT providers into this folder; Myna does not use them and they
-   * would add roughly 200 MB to the bundle. */
-  const nativeSource = join(ROOT, "node_modules/onnxruntime-node/bin/napi-v6/linux", target.name);
-  for (const file of ["libonnxruntime.so.1", "onnxruntime_binding.node"]) {
-    await fs.copyFile(join(nativeSource, file), join(linuxNative, file));
+  await fs.mkdir(join(app, "app", "assets"), { recursive: true });
+  for (const file of ["tinyasr.wasm", "tinyasr-relaxed.wasm"]) {
+    await fs.copyFile(join(ROOT, "assets", file), join(app, "app", "assets", file));
   }
-  await fs.mkdir(common, { recursive: true });
-  await fs.copyFile(join(ROOT, "node_modules/onnxruntime-common/package.json"), join(common, "package.json"));
-  await fs.cp(join(ROOT, "node_modules/onnxruntime-common/dist"), join(common, "dist"), {
-    recursive: true,
-  });
 
   await fs.cp(join(ROOT, "assets", "licenses"), join(app, "licenses"), { recursive: true });
   await fs.copyFile(join(ROOT, "LICENSE"), join(app, "licenses", "MYNA-LICENSE"));

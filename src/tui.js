@@ -421,7 +421,7 @@ function welcomeBlock(view, cw, t) {
     indent +
       t.faint(
         view.model.state === "ready"
-          ? `recognizer · ${view.model.device ?? "CPU"} · Parakeet Redux`
+          ? `recognizer · ${view.model.device ?? "WASM"} · TinyASR`
           : "recognizer · loading"
       )
   );
@@ -454,8 +454,8 @@ function liveBody(view, cw, budget, t, transcribing) {
 
   if (transcribing) {
     const bits = [];
-    if (data.encodeMs > 0) bits.push(`encoder ${formatDuration(data.encodeMs / 1000)}`);
-    if (data.decodeMs > 0) bits.push(`decoder ${formatDuration(data.decodeMs / 1000)}`);
+    if (data.encodeMs > 0) bits.push(`encode ${formatDuration(data.encodeMs / 1000)}`);
+    if (data.decodeMs > 0) bits.push(`decode ${formatDuration(data.decodeMs / 1000)}`);
     if (data.of > 1) bits.push(`chunk ${Math.max(1, data.done)} / ${data.of}`);
     if (bits.length) lines.push(t.dim(bits.join(" · ")));
     if (data.partialText) {

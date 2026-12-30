@@ -12,7 +12,7 @@ tray icon; `myna daemon status` answers questions instead.
 - For type-at-cursor output: `wtype` (Wayland), `xdotool` (X11), or `ydotool`
 - A microphone, and permission to use it (PipeWire/PulseAudio or ALSA)
 
-The speech model (about 363 MB) downloads on first start into
+The speech models (about 358 MB) download on first start into
 `~/.myna/models`. After that, Myna works offline.
 
 ## Install

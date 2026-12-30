@@ -8,16 +8,16 @@ any terminal commands to install or use it.
 - macOS **13.5** or newer
 - An Intel or Apple Silicon Mac
 - A microphone
-- About **35 MB** (Apple Silicon) or **38 MB** (Intel) for the app download
-- About **363 MB** for the speech model
+- About **28–30 MB** for the app download
+- About **358 MB** for the speech models
 - An internet connection for the first model download
 
 There are two downloads. Pick the one for your Mac:
 
 | Mac | File |
 | --- | --- |
-| Apple Silicon (M1–M4) | `Myna-1.4.0-arm64.dmg` |
-| Intel | `Myna-1.4.0-x64.dmg` |
+| Apple Silicon (M1–M4) | `Myna-1.5.0-arm64.dmg` |
+| Intel | `Myna-1.5.0-x64.dmg` |
 
 Not sure? Open **Apple menu → About This Mac**. **Chip** means Apple Silicon;
 **Processor** means Intel.
@@ -100,6 +100,10 @@ menu — **Copy Last Transcript** puts it on the clipboard. The Myna menu has
 Download the newer DMG, drag the new **Myna** into Applications, and choose
 **Replace** when Finder asks. Your settings and history in `~/.myna` are kept.
 
+If you are upgrading from a Parakeet Redux build, remove `~/.myna/models` once
+before opening the new version: it frees the old model files and lets Myna
+download the TinyASR packs cleanly.
+
 Quit Myna from its menu before replacing it.
 
 ## Uninstalling
@@ -119,8 +123,8 @@ If you added Myna to **Login Items**, remove it in
 
 | Path | Contents |
 | --- | --- |
-| `/Applications/Myna.app` | The app, bundled Node runtime, ONNX Runtime, Swift helper for your Mac's architecture |
-| `~/.myna/models` | Parakeet Redux model files, about 363 MB |
+| `/Applications/Myna.app` | The app, bundled Node runtime, tinyasr WebAssembly module, Swift helper for your Mac's architecture |
+| `~/.myna/models` | TinyASR language packs and support models, about 358 MB |
 | `~/.myna/config.json` | Your settings, created when you change something |
 | `~/.myna/history.json` | The last 100 transcripts |
 | `~/.myna/daemon.log` | The app's diagnostic log |

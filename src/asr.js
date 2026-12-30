@@ -1,38 +1,33 @@
 /*
- * Parakeet Redux (TDT) in Node, using onnxruntime-node.
+ * tinyasr in Node, running its WebAssembly build.
  *
- *   waveforms [1,N] @16 kHz
- *     -> preprocessor.onnx  -> features [1,128,T]
- *     -> encoder-model.onnx -> encoder_outputs [1,1024,T/8]
- *     -> decoder_joint      -> greedy TDT loop, one 80 ms frame at a time
+ *   pcm (16 kHz mono float)
+ *     -> tinylid (with Silero VAD)   picks one language
+ *     -> language pack .tzf.gz       loaded into the wasm module on demand
+ *     -> tinyasr file API            full-context beam search, piece by piece
  *
- * The decoding recipe is the one from tts-realtime/stt-worker.js: the joint
- * network emits 8193 token logits plus 5 duration logits, and the winning
- * duration advances the frame pointer. Long recordings are cut near the
- * quietest point inside a 20–30 s window.
+ * The language packs are loaded lazily and at most two are kept in memory,
+ * because each one costs roughly 100 MiB of wasm memory once loaded.
  */
 
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import ort from "onnxruntime-node";
-
-ort.env.logLevel = "error";
+import { gunzipSync } from "node:zlib";
+import {
+  LANGUAGE_PACKS,
+  SUPPORT_FILES,
+  candidateLanguages,
+  findPackForLanguage,
+} from "./model.js";
+import { TinyAsr, cleanText } from "./tinyasr.js";
 
 const SR = 16_000;
-const FRAME_SEC = 0.08;
-const BLANK = 8192;
-const VOCAB = 8193;
-const DURATIONS = [0, 1, 2, 3, 4];
-const MAX_SYMBOLS = 10;
-const CHUNK_SEC = 30;
-const SKIP = new Set(["<unk>", "<pad>", "<blk>"]);
+const BEAM = 4;
+const AUDIO_CHUNK = 5 * SR;
+const MAX_LOADED_PACKS = 2;
 
-export const MODEL_NAMES = {
-  pre: "preprocessor.onnx",
-  encoder: "encoder-model.onnx",
-  decoder: "decoder_joint-model.int8.onnx",
-  vocab: "vocab.txt",
-};
+const VAD_FILE = SUPPORT_FILES.find((file) => file.name.startsWith("silero_vad")).name;
+const LID_FILE = SUPPORT_FILES.find((file) => file.name.startsWith("tinylid")).name;
 
 export class EmptyAudioError extends Error {
   constructor(message = "didn't catch any speech") {
@@ -98,9 +93,11 @@ export function prepareAudio(pcm) {
   return out;
 }
 
-/* Long audio is cut near the quietest moment inside the 20–30 s window. */
+/* Long audio is cut near the quietest moment inside the 20–30 s window.
+ * tinyasr's file API now handles long recordings itself; this helper stays
+ * exported for callers that still want fixed-size chunks. */
 export function chunkRanges(pcm) {
-  const cap = CHUNK_SEC * SR;
+  const cap = 30 * SR;
   if (pcm.length <= cap) return [[0, pcm.length]];
 
   const out = [];
@@ -128,267 +125,141 @@ export function chunkRanges(pcm) {
 
 export class Recognizer {
   constructor() {
-    this.sessions = null;
-    this.vocab = [];
-    this.device = "cpu";
+    this.wasm = null;
+    this.lid = 0;
+    this.vad = null;
+    this.modelDir = null;
+    this.loaded = new Map();
+    this.candidates = candidateLanguages().join(",");
+    this.device = "WASM";
     this.loadMs = 0;
     this.warmupMs = 0;
-    this.dims = null;
   }
 
   get ready() {
-    return Boolean(this.sessions);
+    return Boolean(this.wasm && this.lid);
   }
 
-  async load({ modelDir, ep = "auto", threads = 0, onStatus } = {}) {
+  async load({ modelDir, onStatus } = {}) {
     const started = performance.now();
-    onStatus?.({ phase: "vocab" });
-    const vocab = await readVocab(join(modelDir, MODEL_NAMES.vocab));
+    onStatus?.({ phase: "wasm" });
+    const wasm = await TinyAsr.load();
+    this.wasm = wasm;
+    this.modelDir = modelDir;
+    this.candidates = candidateLanguages().join(",");
 
-    const options = {
-      executionProviders: ["cpu"],
-      graphOptimizationLevel: "all",
-    };
-    if (threads > 0) {
-      options.intraOpNumThreads = threads;
-      options.interOpNumThreads = threads;
+    onStatus?.({ phase: "vad" });
+    const [vadGz, lidGz] = await Promise.all([
+      readFile(join(modelDir, VAD_FILE)),
+      readFile(join(modelDir, LID_FILE)),
+    ]);
+    this.vad = new Uint8Array(gunzipSync(vadGz));
+
+    onStatus?.({ phase: "language" });
+    this.lid = wasm.loadLid(new Uint8Array(gunzipSync(lidGz)));
+    wasm.setLidVad(this.lid, this.vad);
+
+    /* Leave English ready so the first dictation does not pay the model load. */
+    const english = LANGUAGE_PACKS.find((pack) => pack.languages.includes("en"));
+    if (english) {
+      onStatus?.({ phase: "model" });
+      await this._loadPack(english);
     }
 
-    onStatus?.({ phase: "preprocessor" });
-    const pre = await ort.InferenceSession.create(join(modelDir, MODEL_NAMES.pre), options);
-    onStatus?.({ phase: "decoder" });
-    const decoder = await ort.InferenceSession.create(join(modelDir, MODEL_NAMES.decoder), options);
-
-    let encoder = null;
-    let device = "CPU";
-
-    /* CoreML is opt-in. On some Macs and ONNX Runtime builds it compiles but
-     * then fails at execution time, which would otherwise leave a broken
-     * session. Run a tiny clip through it before accepting it. */
-    if (ep === "coreml") {
-      let coreml = null;
-      onStatus?.({ phase: "encoder", ep: "coreml" });
-      try {
-        coreml = await ort.InferenceSession.create(join(modelDir, MODEL_NAMES.encoder), {
-          ...options,
-          executionProviders: ["coreml"],
-        });
-        this.sessions = { pre, encoder: coreml, decoder };
-        this.vocab = vocab;
-        const probe = await this.encode(new Float32Array(SR));
-        await this.greedy(probe);
-        encoder = coreml;
-        device = "CoreML";
-        this.sessions = null;
-      } catch (error) {
-        this.sessions = null;
-        try {
-          await coreml?.release?.();
-        } catch {}
-        onStatus?.({ phase: "encoder-fallback", message: error.message });
-      }
-    }
-
-    if (!encoder) {
-      onStatus?.({ phase: "encoder", ep: "cpu" });
-      encoder = await ort.InferenceSession.create(join(modelDir, MODEL_NAMES.encoder), options);
-      device = "CPU";
-    }
-
-    this.sessions = { pre, encoder, decoder };
-    this.vocab = vocab;
-    this.device = device;
     this.loadMs = performance.now() - started;
-
-    /* Pay for the first graph compilation and the lazy decoder setup now,
-     * while the user is still reading the screen. */
-    onStatus?.({ phase: "warmup" });
-    const warmStarted = performance.now();
-    try {
-      const encoded = await this.encode(new Float32Array(SR));
-      await this.greedy(encoded);
-    } catch (error) {
-      onStatus?.({ phase: "warmup-error", message: error.message });
-    }
-    this.warmupMs = performance.now() - warmStarted;
-
+    this.warmupMs = 0;
     onStatus?.({
       phase: "ready",
       device: this.device,
       loadMs: this.loadMs,
       warmupMs: this.warmupMs,
-      inputs: this.sessions.encoder.inputNames,
-      outputs: this.sessions.encoder.outputNames,
     });
     return this;
   }
 
-  async encode(pcm) {
-    const { pre, encoder } = this.sessions;
-    const waveforms = new ort.Tensor("float32", pcm, [1, pcm.length]);
-    const lengths = new ort.Tensor("int64", BigInt64Array.from([BigInt(pcm.length)]), [1]);
-
-    const features = await pre.run({ waveforms, waveforms_lens: lengths });
-    const mel = features[pre.outputNames[0]];
-    const melLength = features[pre.outputNames[1]];
-
-    const encoded = await encoder.run({ audio_signal: mel, length: melLength });
-    const output = encoded[encoder.outputNames[0]];
-    const outputLengths = encoded[encoder.outputNames[1]];
-    const dims = output.dims;
-    this.dims = dims;
-
-    const [, dim, frames] = dims;
-    const frameCount = Math.min(Number(outputLengths.data[0]), frames);
-    if (!frameCount) return { buffer: new Float32Array(0), frames: 0, dim };
-
-    /* NeMo exports [1, dim, frames]; the decoder wants [1, dim, 1], so move
-     * the time axis to the front once instead of transposing every step. */
-    const buffer = new Float32Array(frameCount * dim);
-    for (let d = 0; d < dim; d++) {
-      const row = d * frames;
-      for (let t = 0; t < frameCount; t++) buffer[t * dim + d] = output.data[row + t];
+  async _loadPack(pack) {
+    const cached = this.loaded.get(pack.name);
+    if (cached) {
+      /* Refresh its place in the LRU order. */
+      this.loaded.delete(pack.name);
+      this.loaded.set(pack.name, cached);
+      return cached;
     }
-    return { buffer, frames: frameCount, dim };
-  }
 
-  async greedy({ buffer, frames, dim }) {
-    const decoder = this.sessions.decoder;
-    const zeros = () => new ort.Tensor("float32", new Float32Array(2 * 640), [2, 1, 640]);
-    let state1 = zeros();
-    let state2 = zeros();
-    let last = BLANK;
-    let t = 0;
-    let steps = MAX_SYMBOLS * frames + 16;
-
-    const tokens = [];
-    const durations = [];
-    const targetLength = new ort.Tensor("int32", Int32Array.from([1]), [1]);
-
-    while (t < frames && steps > 0) {
-      const output = await decoder.run({
-        encoder_outputs: new ort.Tensor("float32", buffer.subarray(t * dim, (t + 1) * dim), [1, dim, 1]),
-        targets: new ort.Tensor("int32", Int32Array.from([last]), [1, 1]),
-        target_length: targetLength,
-        input_states_1: state1,
-        input_states_2: state2,
-      });
-
-      const logits = output.outputs.data;
-      let token = 0;
-      let best = -Infinity;
-      for (let i = 0; i < VOCAB; i++) {
-        if (logits[i] > best) {
-          best = logits[i];
-          token = i;
-        }
-      }
-      let durationIndex = 0;
-      let bestDuration = -Infinity;
-      for (let i = 0; i < DURATIONS.length; i++) {
-        if (logits[VOCAB + i] > bestDuration) {
-          bestDuration = logits[VOCAB + i];
-          durationIndex = i;
-        }
-      }
-
-      let duration = DURATIONS[durationIndex];
-      if (token === BLANK && duration === 0) duration = 1;
-
-      tokens.push(token);
-      durations.push(duration);
-      t += duration;
-
-      if (token !== BLANK) {
-        last = token;
-        state1 = output.output_states_1;
-        state2 = output.output_states_2;
-      }
-      steps--;
+    while (this.loaded.size >= MAX_LOADED_PACKS) {
+      const [name, oldest] = this.loaded.entries().next().value;
+      this.wasm.freeModels(oldest.ptr);
+      this.loaded.delete(name);
     }
-    return { tokens, durations };
-  }
 
-  decodeText(ids) {
-    let text = "";
-    for (const id of ids) {
-      const piece = this.vocab[id];
-      if (piece !== undefined && !SKIP.has(piece)) text += piece;
+    const compressed = await readFile(join(this.modelDir, pack.name));
+    const asr = new Uint8Array(gunzipSync(compressed));
+    let ptr;
+    try {
+      ptr = this.wasm.loadModels({ asr, vad: this.vad });
+    } catch (error) {
+      throw new Error(`${pack.name}: ${error.message}`);
     }
-    return text.replace(/▁/g, " ").trim();
-  }
-
-  clean(text) {
-    return text
-      .replace(/\s+/g, " ")
-      .replace(/\s+([,.;:!?])/g, "$1")
-      .trim();
+    const entry = { ptr, pack, languages: this.wasm.modelLanguages(ptr) };
+    this.loaded.set(pack.name, entry);
+    return entry;
   }
 
   async transcribe(pcm, { onProgress } = {}) {
     const started = performance.now();
+    if (!this.ready) throw new Error("the recognizer is not loaded");
     const prepared = prepareAudio(pcm);
     if (!prepared) throw new EmptyAudioError();
 
-    const ranges = chunkRanges(prepared);
-    const parts = [];
-    const words = [];
-    let encodeMs = 0;
-    let decodeMs = 0;
+    const detected = this.wasm.lidDetect(this.lid, prepared, this.candidates);
+    if (!detected?.language) throw new EmptyAudioError();
 
-    for (let index = 0; index < ranges.length; index++) {
-      const [start, end] = ranges[index];
-      const piece = prepared.subarray(start, end);
-      if (piece.length < 400) continue;
+    const pack = findPackForLanguage(detected.language);
+    if (!pack) throw new Error(`no tinyasr language pack for “${detected.language}”`);
 
-      const t0 = performance.now();
-      const encoded = await this.encode(piece);
-      const t1 = performance.now();
-      if (!encoded.frames) continue;
-      const { tokens } = await this.greedy(encoded);
-      const t2 = performance.now();
-
-      encodeMs += t1 - t0;
-      decodeMs += t2 - t1;
-
-      const text = this.clean(this.decodeText(tokens));
-      if (text) parts.push(text);
-      if (onProgress) {
-        onProgress({
-          done: index + 1,
-          of: ranges.length,
-          text: parts.join(" "),
-          encodeMs,
-          decodeMs,
+    const entry = await this._loadPack(pack);
+    const result = await this.wasm.transcribeFile(entry.ptr, detected.language, prepared, {
+      beam: BEAM,
+      chunkSamples: AUDIO_CHUNK,
+      onProgress: (progress) => {
+        onProgress?.({
+          done: progress.done,
+          of: progress.of,
+          text: progress.text,
+          encodeMs: 0,
+          decodeMs: performance.now() - started,
         });
-      }
-    }
+      },
+    });
 
-    const text = this.clean(parts.join(" "));
+    const totalMs = performance.now() - started;
     return {
-      text,
+      text: cleanText(result.text),
+      language: detected.language,
+      languageConfidence: detected.probability,
+      pack: pack.name,
       audioSec: prepared.length / SR,
-      encodeMs,
-      decodeMs,
-      totalMs: performance.now() - started,
-      chunks: ranges.length,
+      encodeMs: 0,
+      decodeMs: totalMs,
+      totalMs,
+      chunks: result.chunks,
     };
   }
-}
 
-async function readVocab(path) {
-  const text = await readFile(path, "utf8");
-  const vocab = [];
-  for (const line of text.split("\n")) {
-    if (!line) continue;
-    const cut = line.lastIndexOf(" ");
-    if (cut < 0) continue;
-    vocab[Number(line.slice(cut + 1))] = line.slice(0, cut);
+  dispose() {
+    if (!this.wasm) return;
+    for (const entry of this.loaded.values()) {
+      try {
+        this.wasm.freeModels(entry.ptr);
+      } catch {}
+    }
+    this.loaded.clear();
+    if (this.lid) {
+      try {
+        this.wasm.freeLid(this.lid);
+      } catch {}
+    }
+    this.lid = 0;
+    this.wasm = null;
   }
-  return vocab;
-}
-
-/* A tiny helper for the CLI: text from a word list, for progress messages. */
-export function countWords(text) {
-  return text.split(/\s+/).filter(Boolean).length;
 }

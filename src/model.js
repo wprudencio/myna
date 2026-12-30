@@ -1,7 +1,8 @@
 /*
- * Model files for Parakeet Redux, fetched from the Hugging Face Hub and kept
- * in a local cache. The encoder is 344 MB, so downloads are split into 8 MB
- * ranges over several connections and can be resumed where they stopped.
+ * tinyasr model files, fetched from the Hugging Face Hub and kept in a local
+ * cache. Each language pack is a gzip-compressed int4 model of about 30–38 MB.
+ * Files are fetched in ranges over several connections and can be resumed
+ * where they stopped.
  */
 
 import { promises as fs } from "node:fs";
@@ -9,26 +10,120 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { formatBytes, sleep } from "./util.js";
 
-export const REPO = "mrfakename/parakeet-redux-ONNX";
+export const REPO = "TelegramMessenger/TinyASR";
 const HUB = "https://huggingface.co";
-const BASE = `${HUB}/${REPO}/resolve/main/`;
+const BASE = `${HUB}/${REPO}/resolve/main/models/`;
 const API = `${HUB}/api/models/${REPO}/tree/main?recursive=true`;
 const CHUNK = 8 * 1024 * 1024;
 const UA = "myna/1.0";
 
 /* Sizes at the time of writing, used when the Hub API is unreachable or rate
  * limited. They are only a starting point: the API wins when it answers. */
-export const MODEL_FILES = [
-  { name: "vocab.txt", size: 93_939, label: "vocabulary" },
-  { name: "preprocessor.onnx", size: 1_224_294, label: "preprocessor" },
-  { name: "decoder_joint-model.int8.onnx", size: 18_221_404, label: "decoder" },
-  { name: "encoder-model.onnx", size: 343_841_943, label: "encoder" },
+export const LANGUAGE_PACKS = [
+  {
+    name: "en-ru-uk.tzf.gz",
+    size: 33_400_935,
+    label: "English, Russian, Ukrainian",
+    languages: ["en", "ru", "uk"],
+  },
+  {
+    name: "en-es-it-pt.tzf.gz",
+    size: 32_201_841,
+    label: "English, Spanish, Italian, Portuguese",
+    languages: ["en", "es", "it", "pt"],
+  },
+  {
+    name: "fr-de.tzf.gz",
+    size: 32_274_593,
+    label: "French, German",
+    languages: ["fr", "de"],
+  },
+  {
+    name: "nl-sv-no-da-is-af.tzf.gz",
+    size: 38_278_216,
+    label: "Dutch, Swedish, Norwegian, Danish, Icelandic, Afrikaans",
+    languages: ["nl", "sv", "no-Bokmål", "no-Nynorsk", "da", "is", "af"],
+  },
+  {
+    name: "pl-cs-sk.tzf.gz",
+    size: 31_813_763,
+    label: "Polish, Czech, Slovak",
+    languages: ["pl", "cs", "sk"],
+  },
+  {
+    name: "bg-sr-hr-bs-sl-mk.tzf.gz",
+    size: 36_792_910,
+    label: "Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian",
+    languages: ["bg", "sr", "sr_latn", "hr", "bs", "sl", "mk"],
+  },
+  {
+    name: "hu-fi-et.tzf.gz",
+    size: 37_774_766,
+    label: "Hungarian, Finnish, Estonian",
+    languages: ["hu", "fi", "et"],
+  },
+  {
+    name: "lt-lv.tzf.gz",
+    size: 36_807_639,
+    label: "Lithuanian, Latvian",
+    languages: ["lt", "lv"],
+  },
+  {
+    name: "ro-sq.tzf.gz",
+    size: 36_809_390,
+    label: "Romanian, Albanian",
+    languages: ["ro", "sq"],
+  },
+  {
+    name: "el.tzf.gz",
+    size: 35_845_004,
+    label: "Greek",
+    languages: ["el"],
+  },
 ];
 
+export const SUPPORT_FILES = [
+  { name: "silero_vad.onnx.gz", size: 1_936_861, label: "voice activity" },
+  { name: "tinylid.bin.gz", size: 3_877_996, label: "language detection" },
+];
+
+export const MODEL_FILES = [...SUPPORT_FILES, ...LANGUAGE_PACKS];
+
+const normalizeLanguage = (code) => String(code).trim().toLowerCase().replace(/_/g, "-");
+const baseLanguage = (code) => normalizeLanguage(code).split("-")[0];
+
+/* The languages tinylid chooses between: the base code of every language the
+ * downloaded packs can recognize, in a stable order (English first). */
+export function candidateLanguages() {
+  const seen = new Set();
+  const codes = [];
+  for (const pack of LANGUAGE_PACKS) {
+    for (const language of pack.languages) {
+      const base = baseLanguage(language);
+      if (seen.has(base)) continue;
+      seen.add(base);
+      codes.push(base);
+    }
+  }
+  return codes;
+}
+
+/* Pick the pack for a language code: an exact code first (sr vs sr_latn),
+ * then a base match (no → no-Bokmål). */
+export function findPackForLanguage(code) {
+  const target = normalizeLanguage(code);
+  for (const pack of LANGUAGE_PACKS) {
+    if (pack.languages.some((language) => normalizeLanguage(language) === target)) return pack;
+  }
+  const base = baseLanguage(code);
+  for (const pack of LANGUAGE_PACKS) {
+    if (pack.languages.some((language) => baseLanguage(language) === base)) return pack;
+  }
+  return null;
+}
+
 export function resolveHome(explicit) {
-  const root = resolve(
-    explicit || process.env.MYNA_HOME || process.env.PARAKEET_HOME || join(homedir(), ".myna")
-  );
+  const root = resolve(explicit || process.env.MYNA_HOME || join(homedir(), ".myna"));
   return {
     root,
     models: join(root, "models"),
@@ -63,8 +158,8 @@ async function fetchManifestSizes(signal) {
     const entries = await response.json();
     const sizes = {};
     for (const entry of entries) {
-      if (entry && typeof entry.path === "string") {
-        sizes[entry.path] = entry.lfs?.size ?? entry.size;
+      if (entry && typeof entry.path === "string" && entry.path.startsWith("models/")) {
+        sizes[entry.path.slice("models/".length)] = entry.lfs?.size ?? entry.size;
       }
     }
     return sizes;
